@@ -2477,3 +2477,12 @@ msgstr "銀牌回程 · 點開看三網回程"
 
 msgid "Unlocked %d/%d — tap for details"
 msgstr "解鎖 %d/%d · 點開看詳情"
+
+msgid "The core is too old to show return routes and unlocks. Update the core (About) to see them."
+msgstr "核心版本太舊，顯示不了回程與解鎖；在「關於」裡更新核心後就有。"
+
+msgid "The panel session has expired: sign in again under App Config to show return routes and unlocks."
+msgstr "主控登入已失效：在「插件設定」裡重新登入主控後顯示回程與解鎖。"
+
+msgid "Could not get return routes and unlocks: %s"
+msgstr "回程與解鎖沒取到：%s"

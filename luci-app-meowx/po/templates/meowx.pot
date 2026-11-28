@@ -2470,3 +2470,12 @@ msgstr ""
 
 msgid "Unlocked %d/%d — tap for details"
 msgstr ""
+
+msgid "The core is too old to show return routes and unlocks. Update the core (About) to see them."
+msgstr ""
+
+msgid "The panel session has expired: sign in again under App Config to show return routes and unlocks."
+msgstr ""
+
+msgid "Could not get return routes and unlocks: %s"
+msgstr ""

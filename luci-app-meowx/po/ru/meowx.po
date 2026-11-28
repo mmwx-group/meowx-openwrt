@@ -1813,3 +1813,12 @@ msgstr "Серебряный маршрут — нажмите, чтобы ув�
 
 msgid "Unlocked %d/%d — tap for details"
 msgstr "Разблокировано %d/%d — нажмите для деталей"
+
+msgid "The core is too old to show return routes and unlocks. Update the core (About) to see them."
+msgstr "Ядро слишком старое для показа маршрутов и разблокировок. Обновите ядро (О программе)."
+
+msgid "The panel session has expired: sign in again under App Config to show return routes and unlocks."
+msgstr "Сессия панели истекла: войдите снова в настройках, чтобы видеть маршруты и разблокировки."
+
+msgid "Could not get return routes and unlocks: %s"
+msgstr "Не удалось получить маршруты и разблокировки: %s"

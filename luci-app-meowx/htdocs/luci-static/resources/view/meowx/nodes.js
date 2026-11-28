@@ -75,6 +75,24 @@ function unlockStatus(e) {
     return { text: region ? `${m[0]} · ${region}` : m[0], cls: m[1] };
 }
 
+// 回程 / 解锁取不到时工具条上的一句原因；没登录主控（本来就没有）、取到了都不写
+function extrasNote(res) {
+    const err = String(res?.error ?? '');
+    if (res?.success && !res.stale) {
+        return null;
+    }
+    if (/unknown command/.test(err)) {
+        return _('The core is too old to show return routes and unlocks. Update the core (About) to see them.');
+    }
+    if (/还没有登录|not logged in/i.test(err)) {
+        return null;
+    }
+    if (/unauthorized|会话|登录|expired/i.test(err)) {
+        return _('The panel session has expired: sign in again under App Config to show return routes and unlocks.');
+    }
+    return err ? _('Could not get return routes and unlocks: %s').format(err) : null;
+}
+
 // 组卡片按宽度分几列（同 zashboard：每列各自往下排，展开的组只撑高自己那一列）
 const COLUMN_MIN = 380;
 
@@ -189,11 +207,20 @@ function renderPage(initial) {
         return cur;
     };
 
+    // 刚测出来的（30 秒内）优先：先看名字本身（组也可能直接在测速结果里），再看它一路选到的节点；都没有用内核的历史
     const delayOf = (name, url) => {
-        name = leafOf(name);
-        const hit = state.delays.get(url + '\n' + name);
-        return hit && Date.now() - hit.at < FRESH_MS ? hit.d : lastDelay(state.proxies[name], url);
+        const leaf = leafOf(name);
+        for (const n of [name, leaf]) {
+            const hit = state.delays.get(n);
+            if (hit && Date.now() - hit.at < FRESH_MS) {
+                return hit.d;
+            }
+        }
+        return lastDelay(state.proxies[leaf], url);
     };
+
+    const isGroupName = (name) => Array.isArray(state.proxies[name]?.all);
+    const noteDelay = (name, d) => state.delays.set(name, { d: d, at: Date.now() });
 
     const testUrlOf = (group) => state.proxies[group]?.testUrl || DEFAULT_URL;
 
@@ -236,9 +263,9 @@ function renderPage(initial) {
         state.busy.add('n:' + name);
         draw();
         return meowx.api('GET', `/proxies/${seg(name)}/delay?url=${encodeURIComponent(url)}&timeout=${TIMEOUT}`).then((res) => {
-            state.delays.set(url + '\n' + name, { d: +res?.delay || 0, at: Date.now() });
+            noteDelay(name, +res?.delay || 0);
         }, () => {
-            state.delays.set(url + '\n' + name, { d: 0, at: Date.now() });
+            noteDelay(name, 0);
         }).finally(() => {
             state.busy.delete('n:' + name);
             draw();
@@ -246,16 +273,29 @@ function renderPage(initial) {
     };
 
     // 整组测：内核并发测组里全部成员、回 { 成员: 延迟 }（不通的不在里面）
-    const testGroup = (group) => {
+    // 整组测：内核并发测组里全部成员、回 { 成员: 延迟 }（不通的节点不在里面）。组里的组一起测（它们显示的是各自
+    // 当前选中节点的延迟），seen 记已经测过的组：不重复测、组互相引用也不会绕圈
+    const testGroup = (group, seen = new Set()) => {
+        if (seen.has(group)) {
+            return Promise.resolve();
+        }
+        seen.add(group);
         const url = testUrlOf(group);
+        const members = state.proxies[group]?.all ?? [];
         state.busy.add('g:' + group);
         draw();
-        return meowx.api('GET', `/group/${seg(group)}/delay?url=${encodeURIComponent(url)}&timeout=${TIMEOUT}`).then((res) => {
+        const own = meowx.api('GET', `/group/${seg(group)}/delay?url=${encodeURIComponent(url)}&timeout=${TIMEOUT}`).then((res) => {
             const map = res && typeof res == 'object' && !res.message ? res : {};
-            for (const name of state.proxies[group]?.all ?? []) {
-                state.delays.set(url + '\n' + name, { d: +map[name] || 0, at: Date.now() });
+            for (const name of members) {
+                if (name in map) {
+                    noteDelay(name, +map[name] || 0);
+                } else if (!isGroupName(name) && !BUILTIN.includes(state.proxies[name]?.type)) {
+                    noteDelay(name, 0);   // 节点不在结果里 = 不通；组与 DIRECT 这类内置出站不在里面不算超时
+                }
             }
-        }, () => { }).finally(() => {
+        }, () => { });
+        const nested = members.filter((m) => m != 'GLOBAL' && isGroupName(m) && !seen.has(m)).map((m) => testGroup(m, seen));
+        return Promise.all([own, ...nested]).finally(() => {
             state.busy.delete('g:' + group);
             draw();
         });
@@ -263,8 +303,9 @@ function renderPage(initial) {
 
     const testAll = () => {
         const groups = groupsInOrder().filter((g) => g != 'GLOBAL');
+        const seen = new Set();
         let i = 0;
-        const worker = () => (i < groups.length ? testGroup(groups[i++]).then(worker) : Promise.resolve());
+        const worker = () => (i < groups.length ? testGroup(groups[i++], seen).then(worker) : Promise.resolve());
         return Promise.all([worker(), worker()]).then(refresh);
     };
 
@@ -475,7 +516,8 @@ function renderPage(initial) {
                     }, _('Open Dashboard'))
                 ])
             ]),
-            modeSeg
+            modeSeg,
+            state.extrasNote ? E('div', { class: 'mx-po0__note' }, state.extrasNote) : ''
         );
     };
 
@@ -531,7 +573,7 @@ function renderPage(initial) {
                 const p = state.proxies[member];
                 const d = delayOf(member, url);
                 const isGroup = Array.isArray(p?.all);
-                const busy = state.busy.has('n:' + member) || testing;
+                const busy = state.busy.has('n:' + member) || state.busy.has('g:' + member) || testing;
                 const canPick = selectable && !(g.type == 'Selector' && member == now);
                 return E('div', {
                     class: 'mx-nnode' + (member == now ? ' is-selected' : '') + (canPick ? '' : ' is-static'),
@@ -557,7 +599,8 @@ function renderPage(initial) {
                             disabled: busy ? '' : null,
                             click: (ev) => {
                                 ev.stopPropagation();
-                                testNode(member, url).then(refresh);
+                                // 组里的组：测它（连同它里面的组），显示的是它当前选中节点的延迟
+                                (isGroup ? testGroup(member) : testNode(member, url)).then(refresh);
                             }
                         }, busy ? E('span', { class: 'spinning' }) : delayText(d))
                     ])
@@ -643,6 +686,7 @@ function renderPage(initial) {
         if (extras?.success) {
             state.extras = { nodes: extras.nodes ?? {} };
         }
+        state.extrasNote = extrasNote(extras);
         state.entries = new Map();
         for (const e of entries) {
             const names = e.names && typeof e.names == 'object' ? e.names : {};
