@@ -2276,3 +2276,126 @@ msgstr "可选，公网 IP:端口，用逗号分隔，例如 203.0.113.7:40000"
 
 msgid "Optional, resolved every 5 minutes, e.g. home.example.com"
 msgstr "可选，本机每 5 分钟解析一次，例如 home.example.com"
+
+msgid "Rule"
+msgstr "规则"
+
+msgid "Global"
+msgstr "全局"
+
+
+
+
+
+
+msgid "Timeout"
+msgstr "超时"
+
+msgid "Connects to"
+msgstr "连到"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Whitelisted server nodes go through MeowNest and do not use the server's IP whitelist slots."
+msgstr "白名单服务器节点走喵窝，不占服务器的 IP 白名单名额。"
+
+msgid "Via MeowNest — tap to see the path"
+msgstr "经喵窝连接，点开看链路"
+
+msgid "Via MeowNest"
+msgstr "经喵窝连接"
+
+
+msgid "Proxy groups"
+msgstr "代理组"
+
+msgid "%d groups"
+msgstr "%d 个代理组"
+
+msgid "Test all"
+msgstr "全部测速"
+
+msgid "The web dashboard is unavailable: start the service and make sure the external controller is on (Mixin Config → External Control Config)."
+msgstr "面板打不开：请先启动服务，并确认外部控制已开启（混入配置 → 外部控制配置）。"
+
+msgid "Pinned"
+msgstr "已固定"
+
+msgid "Test latency"
+msgstr "测延迟"
+
+msgid "Pinned to %s; tap it again or restore auto selection"
+msgstr "已固定为 %s：再点一次它，或点「恢复自动选择」"
+
+msgid "Auto select"
+msgstr "恢复自动选择"
+
+msgid "Auto selecting by latency; tap a node to pin it"
+msgstr "按延迟自动选择中，点节点可固定"
+
+msgid "No proxy groups. Choose a subscription and start the service first."
+msgstr "还没有代理组。请先选择订阅并启动服务。"
+
+msgid "The running config has no external controller, so nodes cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr "运行的配置里没有外部控制端口，节点无法显示。请在「混入配置 → 外部控制配置」里填上 API 监听地址，然后重载服务。"
+
+msgid "Panel-assigned entry: %s"
+msgstr "主控指定入口：%s"
+
+msgid "MeowNest is not connected"
+msgstr "喵窝没有连着"
+
+msgid "This server is not in the MeowNest device list"
+msgstr "喵窝设备列表里没有这台服务器"
+
+msgid "Relay address %s"
+msgstr "中继地址 %s"
+
+msgid "Peer address %s"
+msgstr "对端地址 %s"
+
+msgid "Idle: no packets sent to it recently"
+msgstr "空闲：最近没有往它发过包"
+
+msgid "With traffic it goes through a relay server first, while trying a direct connection or a device relay"
+msgstr "有流量时先经中继服务器，同时尝试直连或设备中继"
+
+msgid "Relay server region %s"
+msgstr "中继服务器区域 %s"
+
+msgid "Panel record: %s"
+msgstr "主控记录：%s"
+
+msgid "Nodes"
+msgstr "节点"
+
+msgid "Cannot reach the panel (%s). The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr "连不上主控（%s）。中继照常在跑，但改不了设置、也不上报路径，重新登录主控后恢复。"
+
+msgid "Cannot reach the panel. The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr "连不上主控。中继照常在跑，但改不了设置、也不上报路径，重新登录主控后恢复。"
+
+msgid "UDP port %d"
+msgstr "UDP 端口 %d"
+
+msgid "Manual select"
+msgstr "手动选择"
+
+msgid "Auto (lowest latency)"
+msgstr "自动测速"
+
+msgid "Fallback (failover)"
+msgstr "故障转移"
+
+msgid "Load balance (groups)"
+msgstr "负载均衡"
+
+msgid "Relay chain (groups)"
+msgstr "链式代理"
+
+msgid "Assigned entry"
+msgstr "入口"
+
+msgid "Proxy group (member)"
+msgstr "代理组"

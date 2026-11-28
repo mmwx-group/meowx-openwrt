@@ -2269,3 +2269,126 @@ msgstr ""
 
 msgid "Optional, resolved every 5 minutes, e.g. home.example.com"
 msgstr ""
+
+msgid "Rule"
+msgstr ""
+
+msgid "Global"
+msgstr ""
+
+
+
+
+
+
+msgid "Timeout"
+msgstr ""
+
+msgid "Connects to"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Whitelisted server nodes go through MeowNest and do not use the server's IP whitelist slots."
+msgstr ""
+
+msgid "Via MeowNest — tap to see the path"
+msgstr ""
+
+msgid "Via MeowNest"
+msgstr ""
+
+
+msgid "Proxy groups"
+msgstr ""
+
+msgid "%d groups"
+msgstr ""
+
+msgid "Test all"
+msgstr ""
+
+msgid "The web dashboard is unavailable: start the service and make sure the external controller is on (Mixin Config → External Control Config)."
+msgstr ""
+
+msgid "Pinned"
+msgstr ""
+
+msgid "Test latency"
+msgstr ""
+
+msgid "Pinned to %s; tap it again or restore auto selection"
+msgstr ""
+
+msgid "Auto select"
+msgstr ""
+
+msgid "Auto selecting by latency; tap a node to pin it"
+msgstr ""
+
+msgid "No proxy groups. Choose a subscription and start the service first."
+msgstr ""
+
+msgid "The running config has no external controller, so nodes cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr ""
+
+msgid "Panel-assigned entry: %s"
+msgstr ""
+
+msgid "MeowNest is not connected"
+msgstr ""
+
+msgid "This server is not in the MeowNest device list"
+msgstr ""
+
+msgid "Relay address %s"
+msgstr ""
+
+msgid "Peer address %s"
+msgstr ""
+
+msgid "Idle: no packets sent to it recently"
+msgstr ""
+
+msgid "With traffic it goes through a relay server first, while trying a direct connection or a device relay"
+msgstr ""
+
+msgid "Relay server region %s"
+msgstr ""
+
+msgid "Panel record: %s"
+msgstr ""
+
+msgid "Nodes"
+msgstr ""
+
+msgid "Cannot reach the panel (%s). The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr ""
+
+msgid "Cannot reach the panel. The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr ""
+
+msgid "UDP port %d"
+msgstr ""
+
+msgid "Manual select"
+msgstr ""
+
+msgid "Auto (lowest latency)"
+msgstr ""
+
+msgid "Fallback (failover)"
+msgstr ""
+
+msgid "Load balance (groups)"
+msgstr ""
+
+msgid "Relay chain (groups)"
+msgstr ""
+
+msgid "Assigned entry"
+msgstr ""
+
+msgid "Proxy group (member)"
+msgstr ""

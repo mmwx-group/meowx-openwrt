@@ -1612,3 +1612,126 @@ msgstr "%s, %s"
 
 msgid "Switched %s"
 msgstr "Переключено %s"
+
+msgid "Rule"
+msgstr "Правила"
+
+msgid "Global"
+msgstr "Глобальный"
+
+
+
+
+
+
+msgid "Timeout"
+msgstr "Тайм-аут"
+
+msgid "Connects to"
+msgstr "Подключение к"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Whitelisted server nodes go through MeowNest and do not use the server's IP whitelist slots."
+msgstr "Узлы серверов из белого списка идут через MeowNest и не занимают места в белом списке IP сервера."
+
+msgid "Via MeowNest — tap to see the path"
+msgstr "Через MeowNest — нажмите, чтобы увидеть путь"
+
+msgid "Via MeowNest"
+msgstr "Через MeowNest"
+
+
+msgid "Proxy groups"
+msgstr "Группы прокси"
+
+msgid "%d groups"
+msgstr "Групп: %d"
+
+msgid "Test all"
+msgstr "Проверить все"
+
+msgid "The web dashboard is unavailable: start the service and make sure the external controller is on (Mixin Config → External Control Config)."
+msgstr "Веб-панель недоступна: запустите службу и включите внешнее управление (Настройки mixin → Настройки внешнего управления)."
+
+msgid "Pinned"
+msgstr "Закреплён"
+
+msgid "Test latency"
+msgstr "Проверить задержку"
+
+msgid "Pinned to %s; tap it again or restore auto selection"
+msgstr "Закреплён на %s: нажмите на него ещё раз или верните автовыбор"
+
+msgid "Auto select"
+msgstr "Автовыбор"
+
+msgid "Auto selecting by latency; tap a node to pin it"
+msgstr "Автовыбор по задержке; нажмите на узел, чтобы закрепить его"
+
+msgid "No proxy groups. Choose a subscription and start the service first."
+msgstr "Нет групп прокси. Сначала выберите подписку и запустите службу."
+
+msgid "The running config has no external controller, so nodes cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr "В рабочей конфигурации нет внешнего контроллера, узлы показать нельзя. Укажите адрес API в «Настройки mixin → Настройки внешнего управления» и перезагрузите службу."
+
+msgid "Panel-assigned entry: %s"
+msgstr "Вход, назначенный панелью: %s"
+
+msgid "MeowNest is not connected"
+msgstr "MeowNest не подключён"
+
+msgid "This server is not in the MeowNest device list"
+msgstr "Этого сервера нет в списке устройств MeowNest"
+
+msgid "Relay address %s"
+msgstr "Адрес ретранслятора %s"
+
+msgid "Peer address %s"
+msgstr "Адрес узла %s"
+
+msgid "Idle: no packets sent to it recently"
+msgstr "Простаивает: в последнее время пакеты не отправлялись"
+
+msgid "With traffic it goes through a relay server first, while trying a direct connection or a device relay"
+msgstr "При трафике сначала идёт через сервер-ретранслятор, параллельно пробуя прямое соединение или ретранслятор-устройство"
+
+msgid "Relay server region %s"
+msgstr "Регион сервера-ретранслятора %s"
+
+msgid "Panel record: %s"
+msgstr "Запись панели: %s"
+
+msgid "Nodes"
+msgstr "Узлы"
+
+msgid "Cannot reach the panel (%s). The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr "Нет связи с панелью (%s). Ретранслятор работает, но его настройки нельзя изменить и пути не отправляются, пока вы снова не войдёте в панель."
+
+msgid "Cannot reach the panel. The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again."
+msgstr "Нет связи с панелью. Ретранслятор работает, но его настройки нельзя изменить и пути не отправляются, пока вы снова не войдёте в панель."
+
+msgid "UDP port %d"
+msgstr "UDP-порт %d"
+
+msgid "Manual select"
+msgstr "Ручной выбор"
+
+msgid "Auto (lowest latency)"
+msgstr "Авто (мин. задержка)"
+
+msgid "Fallback (failover)"
+msgstr "Резерв (отказоустойчивость)"
+
+msgid "Load balance (groups)"
+msgstr "Балансировка"
+
+msgid "Relay chain (groups)"
+msgstr "Цепочка"
+
+msgid "Assigned entry"
+msgstr "Вход"
+
+msgid "Proxy group (member)"
+msgstr "Группа прокси"

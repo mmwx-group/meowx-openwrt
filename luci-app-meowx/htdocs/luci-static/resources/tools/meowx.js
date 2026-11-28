@@ -207,6 +207,13 @@ const callMeowXMesh = rpc.declare({
     expect: { '': {} }
 });
 
+const callMeowXSetMode = rpc.declare({
+    object: 'luci.meowx',
+    method: 'set_mode',
+    params: ['mode'],
+    expect: { '': {} }
+});
+
 const callMeowXGhproxy = rpc.declare({
     object: 'luci.meowx',
     method: 'ghproxy',
@@ -433,6 +440,117 @@ function renderPo0Slots(title, result) {
     return E('div', { class: 'mx-po0slots' }, [button, pop]);
 }
 
+// ---- 喵窝路径（喵窝页「其它设备」与节点页的喵窝小标共用）----
+
+// peer_relay 的「ip:port:vni:N」（或 ip:port:N）→ ip:port
+function meshRelayAddr(v) {
+    return String(v ?? '').replace(/(:vni)?:[0-9]+$/, '');
+}
+
+// 设备名的短名（去掉 MagicDNS 后缀）
+function meshShortName(v) {
+    return String(v ?? '').replace(/\.$/, '').split('.')[0];
+}
+
+function meshLinks(paths) {
+    return paths?.paths?.success !== false ? (paths?.paths?.links ?? []) : [];
+}
+
+// 一条主控记录的路径文字（direct / peer_relay / derp；没有记录不显示）
+function meshLinkPathText(l) {
+    if (!l) {
+        return '';
+    }
+    if (l.path == 'direct') {
+        return _('Direct');
+    }
+    if (l.path == 'peer_relay') {
+        if (l.via?.name) {
+            return (l.via.owner == 'other' ? _('Via %s relay (someone else\'s)') : _('Via %s relay')).format(l.via.name);
+        }
+        return _('Via device relay');
+    }
+    if (l.path == 'derp') {
+        return _('Via relay server %s').format(l.derp?.name || l.derp?.region_code || '');
+    }
+    return '';
+}
+
+// 本机看到的对端路径（类型以本机实时值为准）：中继设备名先用本机认出的（mesh_cli 的 peer_relay_via：中继 IP 对上
+// 某台设备上报的公网端点），再用主控 links 的 via.name，都没有只写「经设备中继」（不带 IP）；中继服务器名从主控补，
+// 没有就写区域代码。本机判不出（PeerRelay 为空、没流量）时写「空闲」，不拿主控的旧记录顶上
+function meshPeerPathText(p, paths) {
+    if (!p.online) {
+        return _('Offline');
+    }
+    const links = meshLinks(paths);
+    if (p.peer_relay) {
+        const addr = meshRelayAddr(p.peer_relay);
+        if (p.peer_relay_via) {
+            return _('Via %s relay').format(meshShortName(p.peer_relay_via));
+        }
+        const l = links.find((x) => x.path == 'peer_relay' && x.via_addr == addr)
+            ?? links.find((x) => p.ip && x.b?.ip == p.ip && x.path == 'peer_relay');
+        return l?.via?.name ? meshLinkPathText(Object.assign({}, l, { path: 'peer_relay' })) : _('Via device relay');
+    }
+    if (p.direct) {
+        return _('Direct');
+    }
+    if (p.active === false) {
+        return _('Idle');
+    }
+    if (p.relay) {
+        const l = links.find((x) => x.path == 'derp' && x.derp?.region_code == p.relay);
+        return _('Via relay server %s').format(l?.derp?.name || p.relay);
+    }
+    return '';
+}
+
+// 节点页喵窝小标的气泡（同 iOS MeshStore.viaInfo，三端一致）：连到哪台（主控记录的名字 → 设备名 → 地址）、
+// 现在怎么走（kind：direct / relay / derp / idle / unavailable）+ 一句路径、小字几行、本机认不出中继设备时主控记录的那一句。
+// ip：节点的 server（喵窝地址 100.64.x.y）；st：mesh_cli status；paths：mesh_cli paths（可以没有）
+function meshViaInfo(ip, st, paths) {
+    const links = meshLinks(paths);
+    const peer = ip ? (st?.peers ?? []).find((p) => p.ip == ip) : null;
+    const link = ip ? links.find((x) => x.b?.ip == ip) : null;
+    const target = link?.b?.name || (peer ? meshShortName(peer.name || peer.dns_name) : '') || ip || '?';
+    const info = { target: target, ip: ip, kind: 'unavailable', path: '', details: [], panel: null };
+    if (!(st?.settings?.enabled && st.backend == 'Running')) {
+        info.path = _('MeowNest is not connected');
+        return info;
+    }
+    if (!peer) {
+        info.path = _('This server is not in the MeowNest device list');
+        return info;
+    }
+    if (!peer.online) {
+        info.path = _('Offline');
+        return info;
+    }
+    info.kind = 'derp';
+    info.path = meshPeerPathText(peer, paths);
+    if (peer.peer_relay) {
+        info.kind = 'relay';
+        info.details.push(_('Relay address %s').format(meshRelayAddr(peer.peer_relay)));
+    } else if (peer.direct) {
+        info.kind = 'direct';
+        if (peer.cur_addr) {
+            info.details.push(_('Peer address %s').format(peer.cur_addr));
+        }
+    } else if (peer.active === false) {
+        info.kind = 'idle';
+        info.path = _('Idle: no packets sent to it recently');
+        info.details.push(_('With traffic it goes through a relay server first, while trying a direct connection or a device relay'));
+    } else if (peer.relay) {
+        info.details.push(_('Relay server region %s').format(peer.relay));
+    }
+    // 只在本机认不出中继设备、而主控认得出时补一句（三端一致）
+    if (info.kind == 'relay' && !peer.peer_relay_via && link?.path == 'peer_relay' && link.via?.name) {
+        info.panel = _('Panel record: %s').format(meshLinkPathText(link));
+    }
+    return info;
+}
+
 return baseclass.extend({
     homeDir: homeDir,
     profilesDir: profilesDir,
@@ -463,6 +581,16 @@ return baseclass.extend({
     // 喵窝：status / save(settings) / apply / install / leave（后三个在路由器后台跑，页面轮询 status）
     mesh: function (action, settings) {
         return callMeowXMesh(action, settings ?? {});
+    },
+
+    // 出站模式：正在跑的内核即时切（PATCH /configs），同时记进混入配置（不重载服务），重启后仍是它
+    setMode: function (mode) {
+        return this.api('PATCH', '/configs', { mode: mode }).then(function (res) {
+            if (res?.message) {
+                throw new Error(res.message);
+            }
+            return L.resolveDefault(callMeowXSetMode(mode), {});
+        });
     },
 
     // GitHub 加速：预设列表 + 上次测速结果（不测速）
@@ -737,6 +865,12 @@ return baseclass.extend({
     },
 
     formatBytes: formatBytes,
+    meshRelayAddr: meshRelayAddr,
+    meshShortName: meshShortName,
+    meshLinks: meshLinks,
+    meshLinkPathText: meshLinkPathText,
+    meshPeerPathText: meshPeerPathText,
+    meshViaInfo: meshViaInfo,
 
     stripPeriod: stripPeriod,
 

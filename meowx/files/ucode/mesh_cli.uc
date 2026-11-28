@@ -1065,6 +1065,19 @@ function panel() {
 	return out;
 }
 
+// 运行配置里的喵窝版节点：名字 → server（对端的喵窝地址 100.64.x.y）。节点页按它把节点对上喵窝的对端、画链路气泡；
+// 不向主控发请求（panel 那条里的 nodes 只有名字、还要连主控）
+function vianodes() {
+	const out = { success: true, device: DEVICE, nodes: [] };
+	if (access(RUN_PROFILE)) {
+		const r = run_json(`yq -M -o json '[.proxies[]? | select(.["interface-name"] == "${DEVICE}") | {"name": .name, "server": .server}]' ${RUN_PROFILE}`);
+		if (type(r.json) == 'array') {
+			out.nodes = filter(r.json, (x) => type(x?.name) == 'string' && type(x?.server) == 'string');
+		}
+	}
+	return out;
+}
+
 // 「白名单节点经喵窝连线」开关
 function whitelist(value) {
 	ensure_section();
@@ -1440,6 +1453,8 @@ if (action == 'status') {
 	result = whitelist(ARGV[1]);
 } else if (action == 'nodes') {
 	result = nodes(ARGV[1]);
+} else if (action == 'vianodes') {
+	result = vianodes();
 } else if (action == 'tick') {
 	result = tick(ARGV[1] == 'force', false);
 } else if (action == 'cron') {

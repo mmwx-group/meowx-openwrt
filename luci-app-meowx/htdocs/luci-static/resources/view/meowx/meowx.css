@@ -2596,3 +2596,459 @@ body.mx-dark {
         max-width: 100%;
     }
 }
+
+/* 「节点」页：顶部工具条 + 代理组卡片（点开是节点网格）+ 喵窝链路气泡（同 iOS 的喵窝小标）。
+   页里的三种小按钮（喵窝小标、延迟数字、组测速）都写成「.mx .mx-…」：压过上面「.mx button」的胶囊样式
+   （34px 高、底色、16px 内距），否则喵窝小标被画成一个深色圆、里面的图标被挤成 0 宽 */
+#view#view .mx-nodes {
+    position: relative;
+}
+
+#view#view .mx-nodes__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#view#view .mx-nodes__count {
+    margin-top: 2px;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+#view#view .mx-nodes__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#view#view .mx-nodes__mode {
+    margin-top: 14px;
+}
+
+#view#view .mx-ngroup {
+    padding: 0;
+    overflow: visible;
+}
+
+#view#view .mx-ngroup__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    cursor: pointer;
+    border-radius: var(--mx-r-card);
+    outline: none;
+}
+
+#view#view .mx-ngroup__head:focus-visible {
+    box-shadow: 0 0 0 2px var(--mx-rose) inset;
+}
+
+#view#view .mx-ngroup__icon {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    object-fit: cover;
+}
+
+#view#view .mx-ngroup__main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#view#view .mx-ngroup__name {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-ngroup__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin-top: 2px;
+    color: var(--mx-t2);
+    font-size: 12px;
+}
+
+#view#view .mx-ngroup__type {
+    flex: none;
+}
+
+#view#view .mx-ngroup__now {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx .mx-ngroup__test {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    line-height: 1;
+    background: var(--mx-elev2);
+    color: var(--mx-t1);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#view#view .mx .mx-ngroup__test:disabled {
+    cursor: default;
+    opacity: .7;
+}
+
+#view#view .mx-ngroup__chev {
+    flex: none;
+    color: var(--mx-t2);
+    font-size: 20px;
+    line-height: 1;
+    transition: transform var(--mx-toggle) var(--mx-soft-spring);
+}
+
+#view#view .mx-ngroup__chev.is-open {
+    transform: rotate(90deg);
+}
+
+#view#view .mx-ngroup__auto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 0 18px 10px;
+    color: var(--mx-t2);
+    font-size: 12px;
+}
+
+#view#view .mx-ngrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 8px;
+    padding: 0 14px 14px;
+}
+
+@media (max-width: 520px) {
+    #view#view .mx-ngrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+#view#view .mx-nnode {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 2px solid transparent;
+    border-radius: var(--mx-r-cell);
+    background: var(--mx-elev2);
+    cursor: pointer;
+    outline: none;
+    transition: background-color var(--mx-toggle) var(--mx-ease-snappy), border-color var(--mx-toggle) ease-out,
+        transform var(--mx-press) var(--mx-ease-snappy);
+}
+
+#view#view .mx-nnode:active:not(.is-static) {
+    transform: scale(.98);
+}
+
+#view#view .mx-nnode:focus-visible {
+    border-color: var(--mx-stroke);
+}
+
+#view#view .mx-nnode.is-selected {
+    border-color: var(--mx-rose);
+    background: var(--mx-soft);
+}
+
+#view#view .mx-nnode.is-static {
+    cursor: default;
+}
+
+#view#view .mx-nnode__name {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.35;
+    word-break: break-word;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+#view#view .mx-nnode__pin {
+    margin-right: 3px;
+    font-size: 11px;
+}
+
+#view#view .mx-nnode__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+#view#view .mx-nnode__badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+#view#view .mx-nnode__type {
+    overflow: hidden;
+    color: var(--mx-t2);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx .mx-ndelay {
+    display: inline-block;
+    flex: none;
+    min-width: 44px;
+    min-height: 0;
+    padding: 2px 6px;
+    border: 0;
+    line-height: 1.4;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--mx-t2);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+
+#view#view .mx button.mx-ndelay {
+    cursor: pointer;
+}
+
+#view#view .mx button.mx-ndelay:hover:not(:disabled) {
+    background: var(--mx-elev);
+}
+
+#view#view .mx .mx-ndelay.is-good {
+    color: var(--mx-good);
+}
+
+#view#view .mx .mx-ndelay.is-mid {
+    color: var(--mx-mid);
+}
+
+#view#view .mx .mx-ndelay.is-slow {
+    color: var(--mx-slow);
+}
+
+#view#view .mx-nbadge {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--mx-soft);
+    color: var(--mx-rose);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#view#view .mx-nbadge.is-muted {
+    background: var(--mx-elev);
+    color: var(--mx-t2);
+}
+
+/* 喵窝小标：点开链路气泡 */
+#view#view .mx .mx-meshvia {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    line-height: 1;
+    background: transparent;
+    color: var(--mx-rose);
+    cursor: pointer;
+}
+
+#view#view .mx .mx-meshvia:hover,
+#view#view .mx .mx-meshvia:focus-visible {
+    background: var(--mx-soft);
+    outline: none;
+}
+
+#view#view .mx .mx-meshvia svg,
+#view#view .mx-meshpop__glyph svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+#view#view .mx-meshpop {
+    position: absolute;
+    z-index: 40;
+    box-sizing: border-box;
+    width: 300px;
+    max-width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--mx-stroke);
+    border-radius: 16px;
+    background: var(--mx-elev);
+    box-shadow: 0 12px 32px rgba(42, 33, 48, .16);
+    color: var(--mx-t1);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px) scale(.98);
+    transform-origin: var(--mx-arrow, 20px) top;
+    transition: opacity var(--mx-content) ease-in, transform var(--mx-content) ease-in, visibility 0s linear var(--mx-content);
+}
+
+#view#view .mx-meshpop.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity var(--mx-content) ease-out, transform var(--mx-toggle) var(--mx-soft-spring);
+}
+
+#view#view .mx-meshpop::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: var(--mx-arrow, 20px);
+    width: 10px;
+    height: 10px;
+    border-top: 1px solid var(--mx-stroke);
+    border-left: 1px solid var(--mx-stroke);
+    background: var(--mx-elev);
+    transform: rotate(45deg);
+}
+
+#view#view .mx-meshpop__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+#view#view .mx-meshpop__title > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-meshpop__glyph {
+    flex: none;
+    color: var(--mx-rose);
+}
+
+#view#view .mx-meshpop__target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+#view#view .mx-meshpop__label,
+#view#view .mx-meshpop__ip {
+    color: var(--mx-t2);
+    font-size: 11px;
+}
+
+#view#view .mx-meshpop__name {
+    font-weight: 650;
+}
+
+#view#view .mx-meshpop__ip,
+#view#view .mx-meshpop__detail {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+#view#view .mx-meshpop__path {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--mx-elev2);
+    --mx-kind: var(--mx-t1);
+}
+
+#view#view .mx-meshpop__path.is-direct {
+    --mx-kind: var(--mx-good);
+}
+
+#view#view .mx-meshpop__path.is-relay {
+    --mx-kind: var(--mx-rose);
+}
+
+#view#view .mx-meshpop__path.is-unavailable {
+    --mx-kind: var(--mx-slow);
+}
+
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+    #view#view .mx-meshpop__path {
+        background: color-mix(in srgb, var(--mx-kind) 9%, transparent);
+    }
+}
+
+#view#view .mx-meshpop__icon {
+    flex: none;
+    width: 18px;
+    color: var(--mx-kind);
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.3;
+    text-align: center;
+}
+
+#view#view .mx-meshpop__lines {
+    min-width: 0;
+}
+
+#view#view .mx-meshpop__way {
+    color: var(--mx-kind);
+    font-size: 14px;
+    font-weight: 750;
+}
+
+#view#view .mx-meshpop__detail,
+#view#view .mx-meshpop__panel {
+    margin-top: 3px;
+    color: var(--mx-t2);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+#view#view .mx-meshpop__note {
+    margin-top: 10px;
+    color: var(--mx-t2);
+    font-size: 11px;
+}

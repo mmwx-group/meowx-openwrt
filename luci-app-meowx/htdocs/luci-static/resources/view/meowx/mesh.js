@@ -143,15 +143,11 @@ function renderPanel(box, info, refresh) {
 }
 
 
-// peer_relay 的「ip:port:vni:N」（或 ip:port:N）→ ip:port
-function relayAddr(v) {
-    return String(v ?? '').replace(/(:vni)?:[0-9]+$/, '');
-}
-
-// 设备名的短名（去掉 MagicDNS 后缀）
-function shortName(v) {
-    return String(v ?? '').replace(/\.$/, '').split('.')[0];
-}
+// 路径相关的几个函数与节点页共用，放在 tools/meowx.js
+const shortName = meowx.meshShortName;
+const linksOf = meowx.meshLinks;
+const linkPathText = meowx.meshLinkPathText;
+const peerPathText = meowx.meshPeerPathText;
 
 // 「ip:port」/「[ip]:port」→ { ip, port }
 function splitAddr(a) {
@@ -176,60 +172,6 @@ function endpointName(endpoint, peers) {
     }
     const byIp = hits(false);
     return byIp.length == 1 ? shortName(byIp[0].name || byIp[0].dns_name) : null;
-}
-
-function linksOf(paths) {
-    return paths?.paths?.success !== false ? (paths?.paths?.links ?? []) : [];
-}
-
-// 一条主控记录的路径文字（direct / peer_relay / derp；没有记录不显示）
-function linkPathText(l) {
-    if (!l) {
-        return '';
-    }
-    if (l.path == 'direct') {
-        return _('Direct');
-    }
-    if (l.path == 'peer_relay') {
-        if (l.via?.name) {
-            return (l.via.owner == 'other' ? _('Via %s relay (someone else\'s)') : _('Via %s relay')).format(l.via.name);
-        }
-        return _('Via device relay');
-    }
-    if (l.path == 'derp') {
-        return _('Via relay server %s').format(l.derp?.name || l.derp?.region_code || '');
-    }
-    return '';
-}
-
-// 本机看到的对端路径（类型以本机实时值为准）：中继设备名先用本机认出的（mesh_cli 的 peer_relay_via：中继 IP 对上
-// 某台设备上报的公网端点），再用主控 links 的 via.name，都没有只写「经设备中继」（不带 IP）；中继服务器名从主控补，
-// 没有就写区域代码。本机判不出（PeerRelay 为空、没流量）时写「空闲」，不拿主控的旧记录顶上
-function peerPathText(p, paths) {
-    if (!p.online) {
-        return _('Offline');
-    }
-    const links = linksOf(paths);
-    if (p.peer_relay) {
-        const addr = relayAddr(p.peer_relay);
-        if (p.peer_relay_via) {
-            return _('Via %s relay').format(shortName(p.peer_relay_via));
-        }
-        const l = links.find((x) => x.path == 'peer_relay' && x.via_addr == addr)
-            ?? links.find((x) => p.ip && x.b?.ip == p.ip && x.path == 'peer_relay');
-        return l?.via?.name ? linkPathText(Object.assign({}, l, { path: 'peer_relay' })) : _('Via device relay');
-    }
-    if (p.direct) {
-        return _('Direct');
-    }
-    if (p.active === false) {
-        return _('Idle');
-    }
-    if (p.relay) {
-        const l = links.find((x) => x.path == 'derp' && x.derp?.region_code == p.relay);
-        return _('Via relay server %s').format(l?.derp?.name || p.relay);
-    }
-    return '';
 }
 
 function agoText(ts) {
@@ -283,7 +225,11 @@ function renderRelay(box, ctx) {
     const st = ctx.st ?? {};
     const info = ctx.relay;
     const dr = ctx.status?.device_relay;
-    if (!dr?.enabled || !(st.settings?.enabled && st.backend == 'Running')) {
+    // 主控读不到（登录失效 / 连不上，ctx.status 为空）而本机的中继还开着：只读显示状态与正在中继的会话，不出表单
+    //（改了也存不进主控）。以前这种情况整节不画，用户以为中继没了（10.10.1.1 登录过期时实报）
+    const localOn = !!(info?.local?.enabled || info?.last?.desired?.enabled);
+    const readOnly = !ctx.status && localOn;
+    if (!(dr?.enabled || readOnly) || !(st.settings?.enabled && st.backend == 'Running')) {
         box.replaceChildren();
         return;
     }
@@ -297,7 +243,7 @@ function renderRelay(box, ctx) {
         return;
     }
     const last = info.last ?? ctx.paths?.last;
-    const minVer = dr.min_version || info.min_version || '1.86.0';
+    const minVer = dr?.min_version || info.min_version || '1.86.0';
     const unsupported = !info.version_ok || last?.relay_supported === false || info.local?.supported === false;
     // tailscale 太旧 / 没编进中继服务器：给 MeowX 提供的静态包
     if (unsupported || (info.ts_static && info.ts_static != info.static_version)) {
@@ -317,6 +263,22 @@ function renderRelay(box, ctx) {
         }
     }
     if (!info.device_id) {
+        box.replaceChildren(...children);
+        return;
+    }
+    if (readOnly) {
+        const reason = last?.paths?.error || info.relay?.error || last?.error || '';
+        children.push(E('div', { class: 'mx-account__error' }, reason
+            ? _('Cannot reach the panel (%s). The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again.').format(reason)
+            : _('Cannot reach the panel. The relay keeps running, but its settings cannot be changed and paths are not reported until you sign in to the panel again.')));
+        const state = last?.state || 'pending';
+        children.push(E('div', { class: 'mx-mesh__check' }, [E('span', {}, _('Act as a MeowNest relay')),
+            E('span', { class: 'mx-po0__token' }, relayStates[state]?.() ?? state)]));
+        const port = info.local?.port || last?.local?.port || last?.desired?.port;
+        if (port) {
+            children.push(E('div', { class: 'mx-po0__note' }, _('UDP port %d').format(port)));
+        }
+        children.push(...relaySessions(ctx, info, st, true));
         box.replaceChildren(...children);
         return;
     }
@@ -399,11 +361,18 @@ function renderRelay(box, ctx) {
         }
     }
 
-    // 正在经本机中继：主控按会话对出两端名称；主控读不到时用本机的会话（只有外网地址与流量）
+    children.push(...relaySessions(ctx, info, st, false));
+    box.replaceChildren(...children);
+}
+
+// 正在经本机中继：主控按会话对出两端名称；主控读不到时用本机的会话（只有外网地址与流量）。
+// panelDown：主控读不到（只读显示时），直接用本机的
+function relaySessions(ctx, info, st, panelDown) {
+    const children = [];
     const relays = ctx.paths?.paths?.relays ?? [];
     const mine = relays.find((x) => String(x.device_id) == String(info.device_id));
     const sessions = mine?.sessions ?? [];
-    const local = ctx.paths?.local ?? (ctx.paths?.paths?.success === false ? info.local : null);
+    const local = ctx.paths?.local ?? ((panelDown || ctx.paths?.paths?.success === false) ? info.local : null);
     if (mine && (sessions.length > 0 || mine.unmatched_sessions > 0)) {
         children.push(E('div', { class: 'mx-po0__group' }, _('Relaying through this router (%d)').format(sessions.length)));
         const end = (x) => x?.type == 'other' ? _('Other user') : (x?.name || '?');
@@ -421,7 +390,7 @@ function renderRelay(box, ctx) {
         })));
         children.push(E('div', { class: 'mx-po0__note' }, _('The panel is unreachable: showing this router\'s own sessions, with device names matched from this router\'s device list (addresses when no match).')));
     }
-    box.replaceChildren(...children);
+    return children;
 }
 
 function renderCard(initial) {
@@ -484,6 +453,10 @@ function renderCard(initial) {
                 rc.refresh();
                 startPaths();
             } else {
+                // 主控读不到：仍取本机的中继状态（不向主控要东西），本机中继开着就只读显示那一节
+                if (!rc.status && rc.st.settings?.enabled && rc.st.backend == 'Running') {
+                    rc.refresh();
+                }
                 redrawRelay();
             }
         }, (e) => renderPanel(panelBox, { view: { success: false, error: String(e?.message ?? e) } }, refreshPanel));
