@@ -2392,3 +2392,81 @@ msgstr ""
 
 msgid "Proxy group (member)"
 msgstr ""
+
+msgid "Carrier: China Telecom"
+msgstr ""
+
+msgid "Carrier: China Unicom"
+msgstr ""
+
+msgid "Carrier: China Mobile"
+msgstr ""
+
+msgid "Unlock category: streaming"
+msgstr ""
+
+msgid "Unlock category: other"
+msgstr ""
+
+msgid "iQIYI International"
+msgstr ""
+
+msgid "Apple region"
+msgstr ""
+
+msgid "Wikipedia editing"
+msgstr ""
+
+msgid "Google Search without CAPTCHA"
+msgstr ""
+
+msgid "Steam currency"
+msgstr ""
+
+msgid "OneTrust region"
+msgstr ""
+
+msgid "Spotify sign-up"
+msgstr ""
+
+msgid "Unlock: unlocked"
+msgstr ""
+
+msgid "Unlock: originals only"
+msgstr ""
+
+msgid "Unlock: not unlocked"
+msgstr ""
+
+msgid "Unlock: IP banned"
+msgstr ""
+
+msgid "Unlock: check failed"
+msgstr ""
+
+msgid "Gold medal"
+msgstr ""
+
+msgid "Silver medal"
+msgstr ""
+
+msgid "No return route data"
+msgstr ""
+
+msgid "Premium return route"
+msgstr ""
+
+msgid "Gold: at least one premium return route (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Judged by the panel."
+msgstr ""
+
+msgid "Unlocked %d/%d"
+msgstr ""
+
+msgid "Gold return route — tap for the three carriers"
+msgstr ""
+
+msgid "Silver return route — tap for the three carriers"
+msgstr ""
+
+msgid "Unlocked %d/%d — tap for details"
+msgstr ""

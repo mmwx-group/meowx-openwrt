@@ -2628,6 +2628,20 @@ body.mx-dark {
     margin-top: 14px;
 }
 
+/* 组卡片按宽度分列（同 zashboard）：列数由 nodes.js 按宽度算，每列各自往下排 */
+#view#view .mx-nodes__list {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+#view#view .mx-ncol {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+}
+
 #view#view .mx-ngroup {
     padding: 0;
     overflow: visible;
@@ -2740,14 +2754,14 @@ body.mx-dark {
 
 #view#view .mx-ngrid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px;
     padding: 0 14px 14px;
 }
 
 @media (max-width: 520px) {
     #view#view .mx-ngrid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     }
 }
 
@@ -2802,17 +2816,17 @@ body.mx-dark {
 
 #view#view .mx-nnode__foot {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 6px;
 }
 
 #view#view .mx-nnode__badges {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 3px 4px;
     min-width: 0;
-    overflow: hidden;
 }
 
 #view#view .mx-nnode__type {
@@ -2877,35 +2891,66 @@ body.mx-dark {
     color: var(--mx-t2);
 }
 
+/* 节点名旁的小标（回程奖牌 / 解锁 / 喵窝）：无底纯色图标，点开各自的气泡。颜色同 iOS 的 BadgeGlyph */
+#view#view .mx .mx-xbadge.is-gold,
+#view#view .mx-xglyph.is-gold {
+    color: #D99E26;
+}
+
+#view#view .mx .mx-xbadge.is-silver,
+#view#view .mx-xglyph.is-silver {
+    color: #9EA3AD;
+}
+
+#view#view .mx .mx-xbadge.is-full,
+#view#view .mx-xglyph.is-full {
+    color: #33A85C;
+}
+
+#view#view .mx .mx-xbadge.is-partial,
+#view#view .mx-xglyph.is-partial {
+    color: #ED8F21;
+}
+
+#view#view .mx .mx-xbadge.is-none,
+#view#view .mx-xglyph.is-none {
+    color: #8F949E;
+}
+
+#view#view .mx-xglyph {
+    flex: none;
+}
+
 /* 喵窝小标：点开链路气泡 */
-#view#view .mx .mx-meshvia {
+#view#view .mx .mx-xbadge {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     min-height: 0;
     padding: 0;
     border: 0;
-    border-radius: 7px;
+    border-radius: 6px;
     line-height: 1;
     background: transparent;
     color: var(--mx-rose);
     cursor: pointer;
 }
 
-#view#view .mx .mx-meshvia:hover,
-#view#view .mx .mx-meshvia:focus-visible {
+#view#view .mx .mx-xbadge:hover,
+#view#view .mx .mx-xbadge:focus-visible {
     background: var(--mx-soft);
     outline: none;
 }
 
-#view#view .mx .mx-meshvia svg,
-#view#view .mx-meshpop__glyph svg {
+#view#view .mx .mx-xbadge svg,
+#view#view .mx-meshpop__glyph svg,
+#view#view .mx-xglyph svg {
     display: block;
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
 }
 
 #view#view .mx-meshpop {
@@ -3051,4 +3096,118 @@ body.mx-dark {
     margin-top: 10px;
     color: var(--mx-t2);
     font-size: 11px;
+}
+
+/* 回程 / 解锁气泡 */
+#view#view .mx-meshpop.is-wide {
+    width: 340px;
+}
+
+#view#view .mx-xpop__tag {
+    flex: none;
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--mx-elev2);
+    color: var(--mx-t2);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#view#view .mx-xpop__tag.is-gold {
+    color: #B9861C;
+}
+
+#view#view .mx-xpop__tag.is-full {
+    color: #2E9654;
+}
+
+#view#view .mx-xpop__tag.is-partial {
+    color: #D27C14;
+}
+
+#view#view .mx-xpop__cat {
+    margin: 12px 0 4px;
+    color: var(--mx-t2);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+#view#view .mx-xpop__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+#view#view .mx-xpop__cat + .mx-xpop__list {
+    margin-top: 0;
+}
+
+#view#view .mx-xpop__row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+#view#view .mx-xpop__carrier {
+    flex: none;
+    width: 3.2em;
+    color: var(--mx-t2);
+}
+
+#view#view .mx-xpop__route {
+    font-weight: 700;
+}
+
+#view#view .mx-xpop__route.is-gold {
+    color: #B9861C;
+}
+
+#view#view .mx-xpop__region {
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--mx-t2);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-xpop__service {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-xpop__status {
+    flex: none;
+    margin-left: auto;
+    font-weight: 650;
+}
+
+#view#view .mx-xpop__status.is-good {
+    color: var(--mx-good);
+}
+
+#view#view .mx-xpop__status.is-mid {
+    color: var(--mx-mid);
+}
+
+#view#view .mx-xpop__status.is-bad {
+    color: var(--mx-slow);
+}
+
+#view#view .mx-xpop__status.is-muted,
+#view#view .mx-xpop__status.is-info {
+    color: var(--mx-t2);
+}
+
+#view#view .mx-xpop__empty {
+    margin-top: 10px;
+    color: var(--mx-t2);
+    font-size: 12px;
 }

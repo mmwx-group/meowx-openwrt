@@ -1735,3 +1735,81 @@ msgstr "Вход"
 
 msgid "Proxy group (member)"
 msgstr "Группа прокси"
+
+msgid "Carrier: China Telecom"
+msgstr "China Telecom"
+
+msgid "Carrier: China Unicom"
+msgstr "China Unicom"
+
+msgid "Carrier: China Mobile"
+msgstr "China Mobile"
+
+msgid "Unlock category: streaming"
+msgstr "Стриминг"
+
+msgid "Unlock category: other"
+msgstr "Другое"
+
+msgid "iQIYI International"
+msgstr "iQIYI International"
+
+msgid "Apple region"
+msgstr "Регион Apple"
+
+msgid "Wikipedia editing"
+msgstr "Редактирование Wikipedia"
+
+msgid "Google Search without CAPTCHA"
+msgstr "Google Поиск без капчи"
+
+msgid "Steam currency"
+msgstr "Валюта Steam"
+
+msgid "OneTrust region"
+msgstr "Регион OneTrust"
+
+msgid "Spotify sign-up"
+msgstr "Регистрация Spotify"
+
+msgid "Unlock: unlocked"
+msgstr "Разблокировано"
+
+msgid "Unlock: originals only"
+msgstr "Только оригиналы"
+
+msgid "Unlock: not unlocked"
+msgstr "Не разблокировано"
+
+msgid "Unlock: IP banned"
+msgstr "IP заблокирован"
+
+msgid "Unlock: check failed"
+msgstr "Ошибка проверки"
+
+msgid "Gold medal"
+msgstr "Золото"
+
+msgid "Silver medal"
+msgstr "Серебро"
+
+msgid "No return route data"
+msgstr "Нет данных об обратных маршрутах"
+
+msgid "Premium return route"
+msgstr "Премиум"
+
+msgid "Gold: at least one premium return route (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Judged by the panel."
+msgstr "Золото: хотя бы один премиум-маршрут (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Определяет панель."
+
+msgid "Unlocked %d/%d"
+msgstr "Разблокировано %d/%d"
+
+msgid "Gold return route — tap for the three carriers"
+msgstr "Золотой маршрут — нажмите, чтобы увидеть три оператора"
+
+msgid "Silver return route — tap for the three carriers"
+msgstr "Серебряный маршрут — нажмите, чтобы увидеть три оператора"
+
+msgid "Unlocked %d/%d — tap for details"
+msgstr "Разблокировано %d/%d — нажмите для деталей"

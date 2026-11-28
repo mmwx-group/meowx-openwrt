@@ -2399,3 +2399,81 @@ msgstr "入口"
 
 msgid "Proxy group (member)"
 msgstr "代理组"
+
+msgid "Carrier: China Telecom"
+msgstr "电信"
+
+msgid "Carrier: China Unicom"
+msgstr "联通"
+
+msgid "Carrier: China Mobile"
+msgstr "移动"
+
+msgid "Unlock category: streaming"
+msgstr "流媒体"
+
+msgid "Unlock category: other"
+msgstr "其他"
+
+msgid "iQIYI International"
+msgstr "iQIYI 国际版"
+
+msgid "Apple region"
+msgstr "Apple 地区"
+
+msgid "Wikipedia editing"
+msgstr "Wikipedia 可编辑"
+
+msgid "Google Search without CAPTCHA"
+msgstr "Google 搜索无验证码"
+
+msgid "Steam currency"
+msgstr "Steam 货币"
+
+msgid "OneTrust region"
+msgstr "OneTrust 地区"
+
+msgid "Spotify sign-up"
+msgstr "Spotify 注册"
+
+msgid "Unlock: unlocked"
+msgstr "已解锁"
+
+msgid "Unlock: originals only"
+msgstr "仅自制剧"
+
+msgid "Unlock: not unlocked"
+msgstr "未解锁"
+
+msgid "Unlock: IP banned"
+msgstr "IP 被封禁"
+
+msgid "Unlock: check failed"
+msgstr "检测失败"
+
+msgid "Gold medal"
+msgstr "金牌"
+
+msgid "Silver medal"
+msgstr "银牌"
+
+msgid "No return route data"
+msgstr "暂无三网回程数据"
+
+msgid "Premium return route"
+msgstr "优质"
+
+msgid "Gold: at least one premium return route (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Judged by the panel."
+msgstr "金牌：至少一条优质回程（CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP），由主控判定。"
+
+msgid "Unlocked %d/%d"
+msgstr "解锁 %d/%d"
+
+msgid "Gold return route — tap for the three carriers"
+msgstr "金牌回程 · 点开看三网回程"
+
+msgid "Silver return route — tap for the three carriers"
+msgstr "银牌回程 · 点开看三网回程"
+
+msgid "Unlocked %d/%d — tap for details"
+msgstr "解锁 %d/%d · 点开看详情"

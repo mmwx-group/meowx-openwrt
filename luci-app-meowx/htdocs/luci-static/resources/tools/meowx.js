@@ -207,6 +207,13 @@ const callMeowXMesh = rpc.declare({
     expect: { '': {} }
 });
 
+const callMeowXNodeExtras = rpc.declare({
+    object: 'luci.meowx',
+    method: 'node_extras',
+    params: ['force'],
+    expect: { '': {} }
+});
+
 const callMeowXSetMode = rpc.declare({
     object: 'luci.meowx',
     method: 'set_mode',
@@ -581,6 +588,11 @@ return baseclass.extend({
     // 喵窝：status / save(settings) / apply / install / leave（后三个在路由器后台跑，页面轮询 status）
     mesh: function (action, settings) {
         return callMeowXMesh(action, settings ?? {});
+    },
+
+    // 节点的三网回程奖牌与解锁结论（rpcd 缓存 10 分钟）：{ success, features, nodes: { 本地节点名: { medal, routes, unlocks } } }
+    nodeExtras: function (force) {
+        return L.resolveDefault(callMeowXNodeExtras(!!force), { success: false });
     },
 
     // 出站模式：正在跑的内核即时切（PATCH /configs），同时记进混入配置（不重载服务），重启后仍是它

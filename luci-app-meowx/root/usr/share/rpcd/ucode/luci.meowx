@@ -2,7 +2,7 @@
 
 'use strict';
 
-import { access, popen, readfile, rename, stat, writefile } from 'fs';
+import { access, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { get_users, get_groups, get_cgroups, load_profile } from '/etc/meowx/ucode/include.uc';
 
@@ -32,6 +32,9 @@ function api_target() {
 	api_cache = key != null ? target : null;
 	return target;
 }
+
+const RUN_PROFILE = '/etc/meowx/run/config.yaml';
+const NODE_EXTRAS_CACHE = '/tmp/meowx/node-extras.json';
 
 function panel_cmd(args) {
 	const process = popen(`/usr/bin/meowx-core panel ${args} 2>/dev/null`);
@@ -466,6 +469,7 @@ const methods = {
 			const status = panel_cmd('status');
 			const urls = po0_urls();
 			const res = panel_cmd('logout');
+			unlink(NODE_EXTRAS_CACHE);   // 节点页的回程 / 解锁跟着账号清掉
 			// 这个主控推来的入口覆盖跟着账号清掉（内核没在跑时没有可清的）
 			if (status?.base) {
 				system('ucode -S /etc/meowx/ucode/realtime_cli.uc clear ' + shell_quote(status.base) + ' >/dev/null 2>&1');
@@ -744,6 +748,34 @@ const methods = {
 				return { success: false, error: 'cannot write ' + SPEEDBOARD_PATH };
 			}
 			return speedboard_state(st);
+		}
+	},
+	// 节点页的三网回程奖牌 / 解锁小标（meowx-core panel extras：向主控拉 features / return-routes / unlocks，按运行配置认节点）。
+	// 结果缓存在 NODE_EXTRAS_CACHE：10 分钟内、运行配置没换过（换订阅会重写它）就直接回缓存，force 才重拉；
+	// 拉失败回上次的缓存并带上错误（界面照旧显示）；没登录 / 内核太旧（不认这个子命令）回 success: false，界面不画小标
+	node_extras: {
+		args: { force: false },
+		call: function(req) {
+			const cfg_mtime = stat(RUN_PROFILE)?.mtime ?? 0;
+			const cached = json(readfile(NODE_EXTRAS_CACHE) ?? 'null');
+			const now = time();
+			if (!req.args?.force && cached?.success && cached.cfg_mtime == cfg_mtime && now - (cached.at ?? 0) < 600) {
+				return cached;
+			}
+			const res = panel_cmd(`extras ${RUN_PROFILE}`);
+			if (res?.success) {
+				const out = { success: true, at: now, cfg_mtime: cfg_mtime, features: res.features ?? {}, nodes: res.nodes ?? {} };
+				if (res.failed) {
+					out.failed = res.failed;
+				}
+				mkdir('/tmp/meowx');
+				writefile(NODE_EXTRAS_CACHE, sprintf('%J', out));
+				return out;
+			}
+			if (cached?.success) {
+				return Object.assign(cached, { stale: true, error: res?.error ?? 'failed' });
+			}
+			return { success: false, error: res?.error ?? 'failed' };
 		}
 	},
 	// 节点页切出站模式：正在跑的内核由页面经 api 即时改（PATCH /configs），这里只把它记进混入配置的 mode，下次起内核也用它。

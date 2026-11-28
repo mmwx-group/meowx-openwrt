@@ -24,12 +24,66 @@ const MODES = [['rule', () => _('Rule')], ['global', () => _('Global')], ['direc
 // 喵窝图标：实心小猫头 + 一圈虚线私网边界 + 边界上三个设备节点（同 MeowX iOS 的 MeshGlyph、meowC 的 mesh_glyph.dart 同一份 24 网格几何）
 const MESH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.49 4.21A9 9 0 0 1 17.44 5.33M19.17 7.06A9 9 0 0 1 20.29 9.01M20.93 11.38A9 9 0 0 1 20.93 13.62M17.44 19.67A9 9 0 0 1 15.49 20.79M13.12 21.43A9 9 0 0 1 10.88 21.43M8.51 20.79A9 9 0 0 1 6.56 19.67M3.07 13.62A9 9 0 0 1 3.07 11.38M3.71 9.01A9 9 0 0 1 4.83 7.06M6.56 5.33A9 9 0 0 1 8.51 4.21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><g fill="currentColor"><circle cx="12" cy="3.5" r="1.7"/><circle cx="4.2" cy="17" r="1.7"/><circle cx="19.8" cy="17" r="1.7"/><path d="M12 17.2c-2.6 0-4.4-1.8-4.4-4.3 0-.9.2-1.7.5-2.4l-.2-3.4 2.6 1.6c.5-.1 1-.2 1.5-.2c.5 0 1 .1 1.5 .2l2.6-1.6-.2 3.4c.3.7.5 1.5.5 2.4 0 2.5-1.8 4.3-4.4 4.3z"/></g></svg>';
 
+// 回程奖牌（五角星）与解锁（开锁 / 闭锁）：无底纯色小图标，同 iOS 的 BadgeGlyph
+const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.1l-5.9 3.3 1.3-6.5-4.9-4.6 6.6-.8z"/></svg>';
+const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10V7.5a5 5 0 0 1 10 0V10h.5A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2.3 0h5.4V7.5a2.7 2.7 0 0 0-5.4 0z"/></svg>';
+const UNLOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 10h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zM7 10V7.5a5 5 0 0 1 9.9-1h-2.4a2.7 2.7 0 0 0-5.2 1V10z"/></svg>';
+
+const CARRIERS = { telecom: () => _('Carrier: China Telecom'), unicom: () => _('Carrier: China Unicom'), mobile: () => _('Carrier: China Mobile') };
+
+// 解锁检测的服务目录：key、顺序、分类与主控 unlock_catalog.go 一致（同 iOS UnlockCatalog）。info = 地区 · 信息类：
+// yes 只表示测到了，展示重点是地区，不算进「解锁 x/y」。目录里没有的 key（主控后加的）归「其他」、名字用 key
+const UNLOCK_CATEGORIES = [['streaming', () => _('Unlock category: streaming')], ['ai', () => 'AI'], ['other', () => _('Unlock category: other')]];
+const UNLOCK_LIST = [
+    ['netflix', 'Netflix', 'streaming'], ['disneyplus', 'Disney+', 'streaming'], ['youtube_premium', 'YouTube Premium', 'streaming'],
+    ['prime_video', 'Prime Video', 'streaming'], ['tvb_anywhere', 'TVB Anywhere+', 'streaming'],
+    ['iqiyi', () => _('iQIYI International'), 'streaming', true], ['bing', 'Bing', 'other', true],
+    ['apple', () => _('Apple region'), 'other', true], ['openai', 'ChatGPT', 'ai'], ['gemini', 'Gemini', 'ai'], ['claude', 'Claude', 'ai'],
+    ['wikipedia', () => _('Wikipedia editing'), 'other'], ['google_play', 'Google Play', 'other', true],
+    ['google_search', () => _('Google Search without CAPTCHA'), 'other'], ['steam', () => _('Steam currency'), 'other', true],
+    ['reddit', 'Reddit', 'other'], ['dazn', 'DAZN', 'streaming'], ['onetrust', () => _('OneTrust region'), 'other', true],
+    ['youtube_cdn', 'YouTube CDN', 'streaming', true], ['netflix_cdn', 'Netflix CDN', 'streaming', true],
+    ['sdggge', 'SD Gundam G Generation Eternal', 'other'], ['spotify', () => _('Spotify sign-up'), 'streaming']
+];
+const UNLOCK_META = {};
+const UNLOCK_ORDER = {};
+UNLOCK_LIST.forEach(([key, label, cat, info], i) => {
+    UNLOCK_META[key] = { label: typeof label == 'function' ? label : () => label, cat: cat, info: !!info };
+    UNLOCK_ORDER[key] = i;
+});
+
+const isUnlocked = (status) => status == 'yes' || status == 'originals_only';
+
+// 徽标三态（同 iOS UnlockCatalog.summary）：只数有「解锁 / 未解锁」二值结论的服务，信息类不进分子分母；全是信息类时按全部条目数
+function unlockSummary(list) {
+    const checkable = list.filter((e) => !UNLOCK_META[e.service]?.info);
+    const pool = checkable.length ? checkable : list;
+    const unlocked = pool.filter((e) => isUnlocked(e.status)).length;
+    return { unlocked: unlocked, total: pool.length, level: pool.length > 0 && unlocked == pool.length ? 'full' : unlocked > 0 ? 'partial' : 'none' };
+}
+
+// 一个服务的结论文字：普通服务「已解锁 · HK」；信息类 yes 时只写地区
+function unlockStatus(e) {
+    const region = String(e.region ?? '').trim();
+    if (UNLOCK_META[e.service]?.info && e.status == 'yes') {
+        return { text: region || '—', cls: 'info' };
+    }
+    const m = {
+        yes: [_('Unlock: unlocked'), 'good'], originals_only: [_('Unlock: originals only'), 'mid'], no: [_('Unlock: not unlocked'), 'muted'],
+        banned: [_('Unlock: IP banned'), 'bad']
+    }[e.status] ?? [_('Unlock: check failed'), 'muted'];
+    return { text: region ? `${m[0]} · ${region}` : m[0], cls: m[1] };
+}
+
+// 组卡片按宽度分几列（同 zashboard：每列各自往下排，展开的组只撑高自己那一列）
+const COLUMN_MIN = 380;
+
 // 气泡里「现在怎么走」前面的小图标（同 iOS 的含义：直连 / 设备中继 / 中继服务器 / 空闲 / 不可用）
 const KIND_ICONS = { direct: '⇄', relay: '⋯', derp: '☁', idle: '☾', unavailable: '!' };
 
-function glyph(cls) {
+function glyph(cls, svg) {
     const span = E('span', { class: cls });
-    span.innerHTML = MESH_SVG;
+    span.innerHTML = svg;
     return span;
 }
 
@@ -97,7 +151,9 @@ function renderPage(initial) {
         busy: new Set(),         // 正在测的节点 / 组（`n:` / `g:` 前缀）
         expanded: loadExpanded(),
         acting: 0,               // 正在选节点 / 切模式：这期间不按轮询重画
-        popover: null            // { node, ip, anchor }
+        popover: null,           // { kind: mesh / medal / unlock, node, ip, anchor }
+        extras: { nodes: {} },   // 三网回程奖牌与解锁（rpcd node_extras，缓存 10 分钟）
+        columns: 0
     };
     const root = E('div', { class: 'mx-nodes' });
     const bar = E('div', { class: 'mx-account mx-nodes__bar' });
@@ -216,21 +272,17 @@ function renderPage(initial) {
         state.mode = mode;
     }));
 
-    // ---- 喵窝气泡 ----
+    // ---- 气泡（喵窝链路 / 三网回程 / 解锁）：同一时间只开一个，点外面 / Esc 关 ----
 
     const closePopover = () => {
         state.popover = null;
         pop.classList.remove('is-open');
     };
 
-    const drawPopover = () => {
-        const p = state.popover;
-        if (!p) {
-            return;
-        }
+    const meshContent = (p) => {
         const info = meowx.meshViaInfo(p.ip, state.meshSt, state.meshPaths);
         const children = [
-            E('div', { class: 'mx-meshpop__title' }, [glyph('mx-meshpop__glyph'), E('span', {}, p.node)]),
+            E('div', { class: 'mx-meshpop__title' }, [glyph('mx-meshpop__glyph', MESH_SVG), E('span', {}, p.node)]),
             E('div', { class: 'mx-meshpop__target' }, [
                 E('span', { class: 'mx-meshpop__label' }, _('Connects to')),
                 E('span', { class: 'mx-meshpop__name' }, info.target),
@@ -250,7 +302,67 @@ function renderPage(initial) {
             ]));
         }
         children.push(E('div', { class: 'mx-meshpop__note' }, _('Whitelisted server nodes go through MeowNest and do not use the server\'s IP whitelist slots.')));
-        pop.replaceChildren(...children);
+        return children;
+    };
+
+    // 三网回程（同 iOS ReturnRoutesDetail）：节点名 + 金牌 / 银牌，三行「电信 / 联通 / 移动  线路类型  地区」，优质线路标出来
+    const medalContent = (p) => {
+        const x = state.extras.nodes?.[p.node] ?? {};
+        const gold = x.medal == 'gold';
+        const routes = Array.isArray(x.routes) ? x.routes : [];
+        return [
+            E('div', { class: 'mx-meshpop__title' }, [
+                glyph('mx-xglyph ' + (gold ? 'is-gold' : 'is-silver'), STAR_SVG), E('span', {}, p.node),
+                E('span', { class: 'mx-xpop__tag ' + (gold ? 'is-gold' : 'is-silver') }, gold ? _('Gold medal') : _('Silver medal'))
+            ]),
+            routes.length == 0
+                ? E('div', { class: 'mx-xpop__empty' }, _('No return route data'))
+                : E('div', { class: 'mx-xpop__list' }, routes.map((r) => E('div', { class: 'mx-xpop__row' }, [
+                    E('span', { class: 'mx-xpop__carrier' }, CARRIERS[r.carrier]?.() ?? r.carrier ?? ''),
+                    E('span', { class: 'mx-xpop__route' + (r.gold ? ' is-gold' : '') }, r.route_type || '—'),
+                    r.gold ? E('span', { class: 'mx-xpop__tag is-gold' }, _('Premium return route')) : '',
+                    E('span', { class: 'mx-xpop__region' }, r.region || '')
+                ]))),
+            E('div', { class: 'mx-meshpop__note' }, _('Gold: at least one premium return route (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Judged by the panel.'))
+        ];
+    };
+
+    // 解锁（同 iOS UnlockBadge 的详情）：节点名 + 「解锁 x/y」，按流媒体 / AI / 其他分组列服务与结论
+    const unlockContent = (p) => {
+        const list = state.extras.nodes?.[p.node]?.unlocks ?? [];
+        const sum = unlockSummary(list);
+        const groups = {};
+        for (const e of [...list].sort((a, b) => (UNLOCK_ORDER[a.service] ?? 999) - (UNLOCK_ORDER[b.service] ?? 999))) {
+            const cat = UNLOCK_META[e.service]?.cat ?? 'other';
+            (groups[cat] = groups[cat] ?? []).push(e);
+        }
+        const children = [E('div', { class: 'mx-meshpop__title' }, [
+            glyph('mx-xglyph is-' + sum.level, sum.level == 'none' ? LOCK_SVG : UNLOCK_SVG), E('span', {}, p.node),
+            E('span', { class: 'mx-xpop__tag is-' + sum.level }, _('Unlocked %d/%d').format(sum.unlocked, sum.total))
+        ])];
+        for (const [cat, title] of UNLOCK_CATEGORIES) {
+            if (!groups[cat]?.length) {
+                continue;
+            }
+            children.push(E('div', { class: 'mx-xpop__cat' }, title()));
+            children.push(E('div', { class: 'mx-xpop__list' }, groups[cat].map((e) => {
+                const st = unlockStatus(e);
+                return E('div', { class: 'mx-xpop__row' }, [
+                    E('span', { class: 'mx-xpop__service' }, UNLOCK_META[e.service]?.label?.() ?? e.service),
+                    E('span', { class: 'mx-xpop__status is-' + st.cls }, st.text)
+                ]);
+            })));
+        }
+        return children;
+    };
+
+    const drawPopover = () => {
+        const p = state.popover;
+        if (!p) {
+            return;
+        }
+        pop.replaceChildren(...(p.kind == 'medal' ? medalContent(p) : p.kind == 'unlock' ? unlockContent(p) : meshContent(p)));
+        pop.classList.toggle('is-wide', p.kind == 'unlock');
         // 摆在小标下面，横向不出页面
         const a = p.anchor.getBoundingClientRect();
         const r = root.getBoundingClientRect();
@@ -262,14 +374,17 @@ function renderPage(initial) {
         pop.style.setProperty('--mx-arrow', Math.max(12, a.left - r.left - left + a.width / 2 - 5) + 'px');
     };
 
-    const openPopover = (node, anchor) => {
-        if (state.popover?.node == node) {
+    const openPopover = (kind, node, anchor) => {
+        if (state.popover?.node == node && state.popover.kind == kind) {
             closePopover();
             return;
         }
-        state.popover = { node: node, ip: state.via.get(node), anchor: anchor };
+        state.popover = { kind: kind, node: node, ip: state.via.get(node), anchor: anchor };
         drawPopover();
-        // 打开时取一次本机的实时状态与主控汇总（同 iOS 气泡的 .task）
+        if (kind != 'mesh') {
+            return;
+        }
+        // 喵窝：打开时取一次本机的实时状态与主控汇总（同 iOS 气泡的 .task）
         Promise.all([L.resolveDefault(meowx.mesh('status'), null), L.resolveDefault(meowx.mesh('paths'), null)]).then(([st, paths]) => {
             if (st) {
                 state.meshSt = st;
@@ -282,7 +397,7 @@ function renderPage(initial) {
     };
 
     document.addEventListener('click', (ev) => {
-        if (state.popover && !ev.target.closest?.('.mx-meshpop') && !ev.target.closest?.('.mx-meshvia')) {
+        if (state.popover && !ev.target.closest?.('.mx-meshpop') && !ev.target.closest?.('.mx-xbadge')) {
             closePopover();
         }
     });
@@ -294,19 +409,34 @@ function renderPage(initial) {
 
     // ---- 画 ----
 
+    // 节点名旁的一排小标（同 iOS 的顺序）：回程奖牌、解锁、喵窝、主控指定入口
+    const badge = (kind, name, cls, svg, title) => {
+        const btn = E('button', {
+            type: 'button', class: 'mx-xbadge ' + cls, 'data-node': name, 'data-kind': kind, title: title, 'aria-label': title,
+            click: (ev) => {
+                ev.stopPropagation();
+                openPopover(kind, name, ev.currentTarget);
+            }
+        });
+        btn.innerHTML = svg;
+        return btn;
+    };
+
     const badges = (name) => {
         const out = [];
+        const x = state.extras.nodes?.[name];
+        if (x?.medal == 'gold' || x?.medal == 'silver') {
+            const gold = x.medal == 'gold';
+            out.push(badge('medal', name, gold ? 'is-gold' : 'is-silver', STAR_SVG,
+                gold ? _('Gold return route — tap for the three carriers') : _('Silver return route — tap for the three carriers')));
+        }
+        if (Array.isArray(x?.unlocks) && x.unlocks.length > 0) {
+            const sum = unlockSummary(x.unlocks);
+            out.push(badge('unlock', name, 'is-' + sum.level, sum.level == 'none' ? LOCK_SVG : UNLOCK_SVG,
+                _('Unlocked %d/%d — tap for details').format(sum.unlocked, sum.total)));
+        }
         if (state.via.has(name)) {
-            const btn = E('button', {
-                type: 'button', class: 'mx-meshvia', 'data-node': name,
-                title: _('Via MeowNest — tap to see the path'), 'aria-label': _('Via MeowNest'),
-                click: (ev) => {
-                    ev.stopPropagation();
-                    openPopover(name, ev.currentTarget);
-                }
-            });
-            btn.innerHTML = MESH_SVG;
-            out.push(btn);
+            out.push(badge('mesh', name, 'is-mesh', MESH_SVG, _('Via MeowNest — tap to see the path')));
         }
         const entry = state.entries.get(name);
         if (entry) {
@@ -416,10 +546,12 @@ function renderPage(initial) {
                 }, [
                     E('div', { class: 'mx-nnode__name' }, [g.fixed == member ? E('span', { class: 'mx-nnode__pin', title: _('Pinned') }, '📌') : '', member]),
                     E('div', { class: 'mx-nnode__foot' }, [
-                        E('span', { class: 'mx-nnode__badges' }, [
-                            ...badges(member),
-                            isGroup ? E('span', { class: 'mx-nbadge is-muted' }, _('Proxy group (member)')) : (p && !BUILTIN.includes(p.type) ? E('span', { class: 'mx-nnode__type' }, p.type) : '')
-                        ]),
+                        E('span', { class: 'mx-nnode__badges' }, ((marks) => [
+                            ...marks,
+                            // 协议名只在没有小标时写（窄列里小标、入口、协议、延迟挤一行会把协议名截成一两个字）
+                            isGroup ? E('span', { class: 'mx-nbadge is-muted' }, _('Proxy group (member)'))
+                                : (marks.length == 0 && p && !BUILTIN.includes(p.type) ? E('span', { class: 'mx-nnode__type' }, p.type) : '')
+                        ])(badges(member))),
                         E('button', {
                             type: 'button', class: 'mx-ndelay ' + delayClass(d) + (busy ? ' is-busy' : ''), title: _('Test latency'),
                             disabled: busy ? '' : null,
@@ -453,10 +585,15 @@ function renderPage(initial) {
                 ?? _('No proxy groups. Choose a subscription and start the service first.'))));
             return;
         }
-        list.replaceChildren(...groups.map(drawGroup));
+        // 分列：按列表宽度算列数，组按顺序轮流放进各列（左右读下来还是订阅里的顺序）
+        const n = Math.max(1, Math.min(4, Math.floor((list.clientWidth + 16) / (COLUMN_MIN + 16)) || 1));
+        state.columns = n;
+        const cols = Array.from({ length: n }, () => E('div', { class: 'mx-ncol' }));
+        groups.forEach((g, i) => cols[i % n].appendChild(drawGroup(g)));
+        list.replaceChildren(...cols);
         if (state.popover) {
             // 小标被重画了：气泡跟到新的那个上，找不到就关
-            const anchor = [...list.querySelectorAll('.mx-meshvia')].find((x) => x.dataset.node == state.popover.node);
+            const anchor = [...list.querySelectorAll('.mx-xbadge')].find((x) => x.dataset.node == state.popover.node && x.dataset.kind == state.popover.kind);
             if (anchor) {
                 state.popover.anchor = anchor;
                 drawPopover();
@@ -500,8 +637,12 @@ function renderPage(initial) {
     // 主控指定入口与喵窝版节点：页面打开、切回来时取一次（换订阅后节点也会变）
     const refreshExtras = () => Promise.all([
         L.resolveDefault(meowx.entryOverrides(), []),
-        L.resolveDefault(meowx.mesh('vianodes'), {})
-    ]).then(([entries, via]) => {
+        L.resolveDefault(meowx.mesh('vianodes'), {}),
+        meowx.nodeExtras(false)
+    ]).then(([entries, via, extras]) => {
+        if (extras?.success) {
+            state.extras = { nodes: extras.nodes ?? {} };
+        }
         state.entries = new Map();
         for (const e of entries) {
             const names = e.names && typeof e.names == 'object' ? e.names : {};
@@ -528,6 +669,16 @@ function renderPage(initial) {
             drawPopover();
         });
     };
+
+    // 列宽跟着页面宽度变：列数变了才重画（气泡开着时等它关了再说）
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+            const n = Math.max(1, Math.min(4, Math.floor((list.clientWidth + 16) / (COLUMN_MIN + 16)) || 1));
+            if (n != state.columns && !state.popover) {
+                draw();
+            }
+        }).observe(list);
+    }
 
     let timer = null, meshTimer = null;
     root.start = () => {
