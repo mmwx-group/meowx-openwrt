@@ -897,7 +897,9 @@ official_user_agent() {
 		echo "$1"
 		return
 	fi
-	local version; version=$($PROG -v 2>/dev/null | head -n 1 | cut -d ' ' -f 3 | sed 's/^meowx-//')
+	# 只取数字版本（0.5.6）：主控按「MeowX/<数字版本> (<平台>)」认官方客户端与平台，版本后面带了别的（测试内核的
+	# 0.5.6-extras）它就认不出平台，喵窝版节点、自家内核才认的节点都不给了（2026-11-29 实测）
+	local version; version=$($PROG -v 2>/dev/null | head -n 1 | cut -d ' ' -f 3 | sed 's/^meowx-//; s/[^0-9.].*$//')
 	echo "mihomo/1.19.0 MeowX/${version:-0} (OpenWrt)"
 }
 
