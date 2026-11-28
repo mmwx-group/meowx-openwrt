@@ -52,6 +52,7 @@ start_service() {
 	config_get_bool enabled "config" "enabled" 0
 	if [ "$enabled" = 0 ]; then
 		clear_error
+		dnsmasq_release
 		log "App" "Disabled."
 		log "App" "Exit."
 		return
@@ -63,6 +64,7 @@ start_service() {
 	if [ ! -x $PROG ]; then
 		log "App" "Core is not executable."
 		set_error "Core is not executable."
+		dnsmasq_release
 		log "App" "Exit."
 		return
 	fi
@@ -111,6 +113,7 @@ start_service() {
 		if ! build_profile "$candidate_path" "$test_profile"; then
 			rm -f "$candidate_path"
 			set_error "$BUILD_ERROR"
+			dnsmasq_release
 			log "App" "Exit."
 			return
 		fi
@@ -550,6 +553,8 @@ service_started() {
 	if [ ! -f "$STARTED_FLAG_PATH" ]; then
 		return
 	fi
+	# 内核起来了：停下时摘掉的「dnsmasq 转发给内核」套回去
+	dnsmasq_attach
 	# 主控实时通道（入口即时切换 + 订阅自动更新）：内核每次起来都要重新交给它，放后台等控制接口就绪，不拖住启动
 	(ucode -S "$REALTIME_CLI" apply > /dev/null 2>&1 &)
 	# load config
@@ -726,6 +731,69 @@ service_triggers() {
 	procd_add_reload_trigger "meowx"
 }
 
+# dnsmasq 转发给内核 DNS 的那几条上游（127.0.0.1#端口 / ::1#端口，端口取混入配置的 dns_listen）：用户自己在
+# 「DHCP/DNS」里设的，通常还关了「忽略解析文件」（noresolv=1）、缓存设成 0。内核不在跑时它们让路由器与整个局域网
+# 没有 DNS（2026-11-29 用户实报：退出主控登录删掉了唯一的订阅、MeowX 停用，全家打不开网页，重启也不行）。
+# 停下 / 没启用 / 启动失败时摘下来存进 DNSMASQ_FORWARD_PATH，并把忽略解析文件与缓存恢复成路由器缺省（走 WAN 拿到的上游）；
+# 内核起来后（service_started）原样套回去。存在文件里、不写 meowx 的 UCI：改 UCI 会触发本服务的重载
+DNSMASQ_FORWARD_PATH="$HOME_DIR/dnsmasq-forward"
+
+dns_listen_port() {
+	local listen
+	listen=$(uci -q get meowx.mixin.dns_listen)
+	[ -n "$listen" ] || return
+	echo "${listen##*:}"
+}
+
+dnsmasq_release() {
+	local port servers server found=""
+	port=$(dns_listen_port)
+	[ -n "$port" ] || return
+	servers=$(uci -q get dhcp.@dnsmasq[0].server)
+	for server in $servers; do
+		case "$server" in
+			"127.0.0.1#$port"|"::1#$port") found="$found $server" ;;
+		esac
+	done
+	[ -n "$found" ] || return
+	{
+		for server in $found; do
+			echo "server $server"
+		done
+		echo "noresolv $(uci -q get dhcp.@dnsmasq[0].noresolv)"
+		echo "cachesize $(uci -q get dhcp.@dnsmasq[0].cachesize)"
+	} > "$DNSMASQ_FORWARD_PATH"
+	for server in $found; do
+		uci -q del_list dhcp.@dnsmasq[0].server="$server"
+	done
+	uci -q delete dhcp.@dnsmasq[0].noresolv
+	uci -q delete dhcp.@dnsmasq[0].cachesize
+	uci -q commit dhcp
+	/etc/init.d/dnsmasq restart > /dev/null 2>&1
+	log "DNS" "Core stopped: dnsmasq no longer forwards to it ($found), using the router's default upstream."
+}
+
+dnsmasq_attach() {
+	[ -f "$DNSMASQ_FORWARD_PATH" ] || return
+	local key value
+	while read -r key value; do
+		case "$key" in
+			server)
+				uci -q get dhcp.@dnsmasq[0].server | tr ' ' '\n' | grep -qxF "$value" || uci -q add_list dhcp.@dnsmasq[0].server="$value"
+				;;
+			noresolv|cachesize)
+				if [ -n "$value" ]; then
+					uci -q set dhcp.@dnsmasq[0].$key="$value"
+				fi
+				;;
+		esac
+	done < "$DNSMASQ_FORWARD_PATH"
+	uci -q commit dhcp
+	rm -f "$DNSMASQ_FORWARD_PATH"
+	/etc/init.d/dnsmasq restart > /dev/null 2>&1
+	log "DNS" "Core started: dnsmasq forwards to it again."
+}
+
 cleanup() {
 	# load config
 	config_load meowx
@@ -738,6 +806,10 @@ cleanup() {
 	config_get tproxy_route_table "routing" "tproxy_route_table" "80"
 	config_get tun_route_table "routing" "tun_route_table" "81"
 	config_get dummy_device "routing" "dummy_device" "meowx-dummy"
+	# 真的停下（不是重载）：dnsmasq 别再转发给不在跑的内核
+	if [ "$1" != "keep_logs" ]; then
+		dnsmasq_release
+	fi
 	# clear logs if needed
 	if [  "$log_clear_at_stop" = 1 ] && [ "$1" != "keep_logs" ]; then
 		echo -n > "$APP_LOG_PATH"
