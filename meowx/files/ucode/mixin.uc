@@ -6,6 +6,7 @@ import { readfile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 import { uci_bool, uci_int, uci_array, trim_all } from '/etc/meowx/ucode/include.uc';
+import { stored_rule, rule_lines, mixin_context, load_brief, compose } from '/etc/meowx/ucode/local_rules.uc';
 
 const uci = cursor();
 const ubus = connect();
@@ -215,8 +216,27 @@ for (let u in (po0?.enabled ? po0.report_urls : null) ?? []) {
 	}
 }
 
-if (length(po0_rules) > 0) {
-	config['meowx-rules'] = [ ...po0_rules, ...(config['meowx-rules'] ?? []) ];
+// 本地规则（「连接」「本地规则」页签里设的「这个域名走 直连 / 代理 / 指定代理组 / 拒绝」，规格 miaomiaowuC/Design/local-rules.md）：
+// 排在 po0 直连之后、混入规则之前。「代理 · 跟随主代理组」换成这份配置的主代理组；指定的组不在这份配置的 proxy-groups 里
+// 的那条不生成（内核遇到不存在的目标整份配置加载失败），交给后面的订阅规则，组回来了下次生成自动恢复。
+// 要读的那份配置由 init 当第一个参数传进来（混入之前的订阅 / 配置文件）；没有本地规则时不读
+// 不看出站模式、一律生成：rules 只在规则模式下被内核查（全局 / 直连模式不看），而节点页切模式是即时改内核、不重新生成配置的——
+// 按生成时的模式决定要不要写，切回规则模式后本地规则就不见了
+const local_rules = [];
+uci.foreach('meowx', 'local_rule', (section) => {
+	const rule = stored_rule(section);
+	if (rule != null) {
+		push(local_rules, rule);
+	}
+});
+let local_lines = [];
+if (length(local_rules) > 0) {
+	const mixin_file = uci_bool(uci.get('meowx', 'mixin', 'mixin_file_content')) ? load_brief('/etc/meowx/mixin.yaml') : null;
+	local_lines = rule_lines(local_rules, mixin_context(load_brief(ARGV[0]), mixin_file, config['meowx-rules']));
+}
+
+if (length(po0_rules) > 0 || length(local_lines) > 0) {
+	config['meowx-rules'] = compose(po0_rules, local_lines, config['meowx-rules']);
 }
 
 // 阻止 QUIC（同客户端的「阻止 QUIC」）：发往 UDP 443 的一律拒绝，应用回落 TCP——有的线路 UDP 与 TCP 的落地出口不同，

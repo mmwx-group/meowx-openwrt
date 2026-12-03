@@ -3211,3 +3211,413 @@ body.mx-dark {
     color: var(--mx-t2);
     font-size: 12px;
 }
+
+/* ---------- 「连接」「本地规则」页签（规格 miaomiaowuC/Design/local-rules.md）：
+   连接行 + 「这个域名走」面板（仅此域名 | 含子域名 + 直连 / 代理 ▾ / 拒绝，同客户端连接详情）、本地规则列表 / 编辑 / 同步到主控。
+   面板里的动作钮、菜单项写成「.mx .mx-lr__…」：压过上面「.mx button」的胶囊样式 ---------- */
+
+#view#view .mx-conns__search {
+    flex: 1 1 220px;
+    max-width: 320px;
+}
+
+#view#view .mx-conns__item.is-open {
+    border-radius: var(--mx-r-cell);
+    box-shadow: 0 0 0 2px var(--mx-rose);
+}
+
+#view#view .mx-conns__item.is-open > .mx-conns__row {
+    border-radius: var(--mx-r-cell) var(--mx-r-cell) 0 0;
+}
+
+#view#view .mx-conns__traffic {
+    overflow: hidden;
+    color: var(--mx-t2);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 去向小标：直连绿 / 代理强调色 / 拒绝红 / 不生效的灰色删除线 */
+#view#view .mx-lr__chip {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--mx-elev);
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-lr__chip.is-direct,
+#view#view .mx-lr__dest.is-direct,
+#view#view .mx .mx-lr__act.is-direct .mx-lr__actname {
+    color: var(--mx-good);
+}
+
+#view#view .mx-lr__chip.is-proxy,
+#view#view .mx-lr__dest.is-proxy,
+#view#view .mx .mx-lr__act.is-proxy .mx-lr__actname {
+    color: var(--mx-rose);
+}
+
+#view#view .mx-lr__chip.is-reject,
+#view#view .mx-lr__dest.is-reject,
+#view#view .mx .mx-lr__act.is-reject .mx-lr__actname {
+    color: var(--mx-slow);
+}
+
+#view#view .mx-lr__chip.is-off,
+#view#view .mx-lr__dest.is-off {
+    color: var(--mx-t2);
+    text-decoration: line-through;
+}
+
+#view#view .mx-lr__pick {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 0 0 var(--mx-r-cell) var(--mx-r-cell);
+    background: var(--mx-elev);
+}
+
+#view#view .mx-lr__picktitle {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#view#view .mx-lr__pickvalue,
+#view#view .mx-lr__mono {
+    min-width: 0;
+    overflow: hidden;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-lr__pickvalue {
+    color: var(--mx-t2);
+}
+
+#view#view .mx-lr__acts {
+    display: flex;
+    gap: 8px;
+}
+
+#view#view .mx .mx-lr__act {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: auto;
+    min-height: 48px;
+    padding: 6px;
+    border: 2px solid transparent;
+    border-radius: var(--mx-r-cell);
+    background: var(--mx-elev2);
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+#view#view .mx .mx-lr__act.is-on {
+    border-color: var(--mx-rose);
+    background: var(--mx-soft);
+}
+
+#view#view .mx .mx-lr__act:disabled,
+#view#view .mx .mx-lr__opt:disabled {
+    cursor: default;
+    opacity: .6;
+}
+
+#view#view .mx-lr__actname {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#view#view .mx-lr__caret {
+    display: inline-block;
+    margin-left: 3px;
+    font-size: 10px;
+    transition: transform var(--mx-toggle) var(--mx-soft-spring);
+}
+
+#view#view .mx-lr__caret.is-open {
+    transform: rotate(180deg);
+}
+
+#view#view .mx-lr__actsub {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--mx-t2);
+    font-size: 10px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-lr__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 280px;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--mx-stroke);
+    border-radius: var(--mx-r-cell);
+}
+
+#view#view .mx-lr__menuhead {
+    padding: 6px 8px 2px;
+    color: var(--mx-t2);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* flex: none：菜单是限高可滚动的纵向 flex，不写的话选项多了每一项会被压扁（同 .mx-akile__option） */
+#view#view .mx .mx-lr__opt {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--mx-t1);
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+#view#view .mx .mx-lr__opt:hover:not(:disabled),
+#view#view .mx .mx-lr__opt.is-on {
+    background: var(--mx-soft);
+}
+
+#view#view .mx-lr__optname {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#view#view .mx-lr__check {
+    flex: none;
+    color: var(--mx-rose);
+    font-weight: 800;
+}
+
+#view#view .mx-lr__current {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#view#view .mx-lr__curmain {
+    flex: 1;
+    min-width: 0;
+}
+
+#view#view .mx-lr__curlabel,
+#view#view .mx-lr__hint {
+    color: var(--mx-t2);
+    font-size: 12px;
+}
+
+#view#view .mx-lr__dest {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#view#view .mx-lr__reason,
+#view#view .mx-lr__hint.is-warn,
+#view#view .mx-lr__warn {
+    color: var(--mx-slow);
+    font-size: 12px;
+}
+
+/* 本地规则页 */
+#view#view .mx-lr__syncsub {
+    margin-top: 2px;
+    color: var(--mx-t2);
+    font-size: 13px;
+}
+
+#view#view .mx-lr__syncsub.is-pending {
+    color: var(--mx-rose);
+    font-weight: 650;
+}
+
+#view#view .mx-lr__list,
+#view#view .mx-lr__empty {
+    margin-top: 12px;
+}
+
+#view#view .mx-lr__sync {
+    margin-left: 8px;
+    font-family: inherit;
+    font-weight: 650;
+}
+
+#view#view .mx-lr__sync.is-synced {
+    color: var(--mx-good);
+}
+
+#view#view .mx-lr__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+#view#view .mx-lr__label {
+    color: var(--mx-t2);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#view#view .mx .mx-lr__input {
+    flex: none;
+    width: 100%;
+    max-width: 480px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+#view#view .mx .mx-lr__select {
+    width: 100%;
+    max-width: 480px;
+    height: 36px;
+    padding: 0 10px;
+}
+
+#view#view .mx-lr__field .mx-seg {
+    align-self: flex-start;
+}
+
+#view#view .mx-lr__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+/* 同步到主控 */
+#view#view .mx-lr__section {
+    margin-top: 6px;
+}
+
+#view#view .mx-lr__dest-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+#view#view .mx-lr__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    color: var(--mx-elev);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+#view#view .mx-lr__mark.is-ok {
+    background: var(--mx-good);
+}
+
+#view#view .mx-lr__mark.is-muted {
+    background: var(--mx-t2);
+}
+
+#view#view .mx-lr__mark.is-bad {
+    background: var(--mx-slow);
+}
+
+#view#view .mx-lr__dest-title {
+    font-size: 14px;
+    font-weight: 650;
+}
+
+#view#view .mx-lr__dest-reason {
+    color: var(--mx-t2);
+    font-size: 12px;
+}
+
+#view#view .mx-lr__dest-reason.is-bad {
+    color: var(--mx-slow);
+}
+
+#view#view .mx-lr__done {
+    margin-top: 10px;
+}
+
+#view#view .mx-lr__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#view#view .mx-lr__stat {
+    display: flex;
+    flex: 1 1 120px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--mx-r-cell);
+    background: var(--mx-elev2);
+    font-size: 13px;
+}
+
+#view#view .mx-lr__statnum {
+    font-size: 17px;
+    font-weight: 800;
+}
+
+#view#view .mx-lr__radio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    cursor: pointer;
+}
+
+@media (max-width: 640px) {
+    #view#view .mx-conns__search {
+        max-width: none;
+    }
+
+    #view#view .mx-lr__chip {
+        max-width: 100%;
+    }
+
+    #view#view .mx-lr__current {
+        flex-wrap: wrap;
+    }
+}

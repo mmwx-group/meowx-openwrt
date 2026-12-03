@@ -20,6 +20,7 @@ extra_command 'proxy_server_update' 'Resolve the proxy server addresses again an
 extra_command 'realtime_apply' 'Hand the panel realtime channels (account / read-only credentials from subscriptions) to the core'
 extra_command 'subscription_changed' 'Core callback: a panel subscription changed, refresh the matching subscriptions (env MEOWX_SUB_BASE / KEY / REV)'
 extra_command 'mesh_refresh' 'MeowNest whitelist direct turned on / off: refresh the active panel subscription (or just reload)'
+extra_command 'hot_reload' 'Rebuild the running config and let the running core load it in place (no restart; for local rule changes)'
 
 boot_func() {
 	# prepare files
@@ -323,9 +324,9 @@ mixin_profile() {
 			yq -M -i 'del(.sniffer.sniff)' "$profile_path"
 		fi
 		if [ "$mixin_file_content" = 0 ]; then
-			ucode -S "$MIXIN_UC" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" -
+			ucode -S "$MIXIN_UC" "$profile_path" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" -
 		elif [ "$mixin_file_content" = 1 ]; then
-			ucode -S "$MIXIN_UC" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" "$MIXIN_FILE_PATH" -
+			ucode -S "$MIXIN_UC" "$profile_path" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" "$MIXIN_FILE_PATH" -
 		fi
 		if [ "$proxy_enabled" = 1 ]; then
 			if yq -M -e 'has("tun")' "$profile_path" > /dev/null 2>&1; then
@@ -725,6 +726,52 @@ reload_service() {
 	# 重载不是停止：不按「停止时清空日志」清掉，刚才生成 / 测试新配置的日志要留着
 	cleanup keep_logs
 	start
+}
+
+# 热重载（改了本地规则后用，luci.meowx 的 local_rules 调）：重新生成运行配置，让正在跑的内核不重启进程地换上（PUT /configs，
+# 不带 force，见 core_reload.uc）。只动内核里的规则 / 代理组 / DNS 设置：进程、入站端口、TUN、nftables、路由、dnsmasq 都不碰，
+# 已有的连接不断，之后的新连接按新规则走。别的页面的保存仍走 reload_service（整服务重载）。
+# 新配置先放在 run 目录里的 config.next.yaml 交给内核（内核只收工作目录里的路径）：内核收下了才改名成 config.yaml，
+# 没收就删掉——运行配置自始至终是内核正在用的那一份，不用回退。
+# 不重拉订阅（用现成的缓存）、也不另起一个内核测试：内核换之前自己先整份解析，不通过就原样不动、把原因回给我们。
+# 返回：0 换上了（服务没在跑也是 0：什么都不做，下次启动自然用上）；1 新配置没生成出来；2 内核没收；3 连不上内核的外部控制接口。
+# 没成功时原因打在标准输出上（也记进插件日志），不写 last_error：服务还在按原来的配置好好地跑
+hot_reload() {
+	prepare_files
+	config_load meowx
+	service_running_meowx || return 0
+	log "App" "Hot reload."
+	local profile; config_get profile "config" "profile"
+	case "$profile" in
+		subscription:*) SUBSCRIPTION_UPDATED="${profile#subscription:}" ;;
+	esac
+	local candidate_path; candidate_path=$(mktemp "$TEMP_DIR/config.XXXXXX")
+	if ! build_profile "$candidate_path" 0; then
+		rm -f "$candidate_path"
+		log "App" "Hot reload failed, keep the running config: $BUILD_ERROR"
+		echo "$BUILD_ERROR"
+		return 1
+	fi
+	local next_path; next_path="$RUN_DIR/config.next.yaml"
+	if ! install_file "$candidate_path" "$next_path"; then
+		rm -f "$next_path"
+		log "App" "Hot reload failed, keep the running config: cannot write $next_path"
+		echo "cannot write $next_path"
+		return 1
+	fi
+	local output result
+	output=$(ucode -S "$CORE_RELOAD_UC" "$RUN_PROFILE_PATH" "$next_path" 2>&1)
+	result=$?
+	if [ "$result" = 0 ]; then
+		mv -f "$next_path" "$RUN_PROFILE_PATH"
+		log "App" "Hot reload done."
+		return 0
+	fi
+	rm -f "$next_path"
+	[ "$result" = 2 ] || [ "$result" = 3 ] || result=1
+	log "App" "Hot reload failed, keep the running config: $output"
+	echo "$output"
+	return "$result"
 }
 
 service_triggers() {
