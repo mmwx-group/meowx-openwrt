@@ -125,7 +125,10 @@ start_service() {
 	log "Core" "Start."
 	procd_open_instance meowx
 
-	procd_set_param command /bin/sh -c "$PROG -d $RUN_DIR >> $CORE_LOG_PATH 2>&1"
+	# 必须 exec：procd 只认它拉起的那个 PID，停止 / 重载时也只 SIGTERM 它。busybox ash 会自己把最后一条命令 exec 掉，
+	# 但 bash 等外壳遇到重定向就不 exec——外壳留着当父进程，procd 杀掉外壳、内核成了孤儿继续占着端口与 TUN，
+	# 新内核起来报 address already in use / device or resource busy（2026-12 用户在 Kwrt 25.12 上订阅推送触发重载时实报）
+	procd_set_param command /bin/sh -c "exec $PROG -d $RUN_DIR >> $CORE_LOG_PATH 2>&1"
 	procd_set_param file "$RUN_PROFILE_PATH"
 	if [ "$fast_reload" = 1 ]; then
 		procd_set_param reload_signal HUP
