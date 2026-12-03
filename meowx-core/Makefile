@@ -5,13 +5,13 @@ include $(TOPDIR)/rules.mk
 # 以前从 meowC 的 core/Clash.Meta 编、自带 001 / 002 / 003 三个补丁；独立程序自己起监听端口与 TUN、`meowx-core panel …`
 # 子命令（主控账户、账户订阅、白名单上报、喵窝入网）现在都在 meowx-core 里，这里不再打补丁。
 PKG_NAME:=meowx-core
-PKG_VERSION:=0.5.8
+PKG_VERSION:=0.5.9
 PKG_RELEASE:=1
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/mmwx-group/meowx-core.git
-PKG_SOURCE_VERSION:=e55704d75f2e748f793dbf62ba2a1ec508c54622
-PKG_MIRROR_HASH:=84cb1df67e28ef61d5b2807afe542e3fb120c9d8764782cb7629ecae4449333e
+PKG_SOURCE_VERSION:=835770518efafddcb3f2195187a39a39a02cdb1d
+PKG_MIRROR_HASH:=8466aa95aa6d20419e575b58804df192306be9e0e04140f2820eb446135ed24f
 
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_LICENSE_FILES:=LICENSE
