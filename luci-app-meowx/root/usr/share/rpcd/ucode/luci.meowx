@@ -277,17 +277,17 @@ function start_upgrade(core_only) {
 	return { success: true, running: true };
 }
 
-// ---------- 本地规则（「连接」「本地规则」页签，规格 miaomiaowuC/Design/local-rules.md；纯逻辑在 /etc/meowx/ucode/local_rules.uc） ----------
-// 规则存 UCI 的 config local_rule（顺序 = 匹配顺序）；同步状态存 LOCAL_RULES_SYNC（主控主机|订阅键 + 每条上次同步成功时的去向）
-const LOCAL_RULES_SYNC = '/etc/meowx/local-rules-sync.json';
-
-// ucode 没有 Object.assign：把 extra 的键并进 base
-function local_rules_merge(base, extra) {
+// 把 extra 的键并进 base（ucode 没有 Object.assign）
+function merge_into(base, extra) {
 	for (let key in keys(extra ?? {})) {
 		base[key] = extra[key];
 	}
 	return base;
 }
+
+// ---------- 本地规则（「连接」「本地规则」页签，规格 miaomiaowuC/Design/local-rules.md；纯逻辑在 /etc/meowx/ucode/local_rules.uc） ----------
+// 规则存 UCI 的 config local_rule（顺序 = 匹配顺序）；同步状态存 LOCAL_RULES_SYNC（主控主机|订阅键 + 每条上次同步成功时的去向）
+const LOCAL_RULES_SYNC = '/etc/meowx/local-rules-sync.json';
 
 function local_rules_read(uci) {
 	const rules = [];
@@ -410,7 +410,7 @@ function local_rules_state(uci, extra) {
 		mode = api_request('GET', '/configs')?.mode;
 	}
 	mode = lc(`${mode ?? uci.get('meowx', 'mixin', 'mode') ?? ''}`);
-	return local_rules_merge({
+	return merge_into({
 		success: true,
 		rules: out,
 		max: MAX_RULES,
@@ -1023,7 +1023,7 @@ const methods = {
 				return out;
 			}
 			if (cached?.success) {
-				return Object.assign(cached, { stale: true, error: res?.error ?? 'failed' });
+				return merge_into(cached, { stale: true, error: res?.error ?? 'failed' });
 			}
 			return { success: false, error: res?.error ?? 'failed' };
 		}
@@ -1116,7 +1116,7 @@ const methods = {
 				if (replacing != null && replacing != rule_id(rule)) {
 					local_rules_sync_save(forget_synced(local_rules_sync_load(), replacing));
 				}
-				return local_rules_state(uci, local_rules_merge({ rule: rule_id(rule) }, local_rules_apply()));
+				return local_rules_state(uci, merge_into({ rule: rule_id(rule) }, local_rules_apply()));
 			}
 			if (action == 'remove') {
 				const rules = local_rules_read(uci);
@@ -1128,7 +1128,7 @@ const methods = {
 				const was_synced = avail.ok && is_synced(local_rules_sync_load(), removed, avail.scope);
 				local_rules_write(uci, filter(rules, (r) => rule_id(r) != data.id));
 				local_rules_sync_save(forget_synced(local_rules_sync_load(), data.id));
-				return local_rules_state(uci, local_rules_merge({ removed: wire_rule(removed), was_synced: was_synced }, local_rules_apply()));
+				return local_rules_state(uci, merge_into({ removed: wire_rule(removed), was_synced: was_synced }, local_rules_apply()));
 			}
 			if (index([ 'preview', 'sync', 'remove_remote' ], action) < 0) {
 				return { success: false, error: 'invalid action' };
