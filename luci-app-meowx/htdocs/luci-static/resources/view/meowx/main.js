@@ -3,12 +3,14 @@
 'require dom';
 'require tools.meowx as meowx';
 
-// MeowX 只有这一个视图：顶部胶囊页签在页内切换十一个页面（同系统页的选项卡），不跳页面、不闪。
+// MeowX 只有这一个视图：顶部胶囊页签在页内切换十三个页面（同系统页的选项卡），不跳页面、不闪。
 // 页面第一次点开时加载渲染，之后留在页里隐藏：来回切不重新加载、没保存的修改不丢，「保存并应用」一起保存（同系统页）。
 // 当前页签记在地址的 #锚点 里，后退键与刷新都停在原页。
 const pages = [
     { id: 'config', title: _('App Config'), module: 'view.meowx.app' },
     { id: 'nodes', title: _('Nodes'), module: 'view.meowx.nodes', noActions: true },
+    { id: 'connections', title: _('Live Connections'), module: 'view.meowx.connections', noActions: true },
+    { id: 'localrules', title: _('Local Rules'), module: 'view.meowx.localrules', noActions: true },
     { id: 'profile', title: _('Profile'), module: 'view.meowx.profile' },
     { id: 'mixin', title: _('Mixin Config'), module: 'view.meowx.mixin' },
     { id: 'proxy', title: _('Proxy Config'), module: 'view.meowx.proxy' },

@@ -2479,3 +2479,300 @@ msgstr ""
 
 msgid "Could not get return routes and unlocks: %s"
 msgstr ""
+
+msgid "Live Connections"
+msgstr ""
+
+msgid "Local Rules"
+msgstr ""
+
+msgid "Local rule: direct"
+msgstr ""
+
+msgid "Local rule: proxy"
+msgstr ""
+
+msgid "Local rule: reject"
+msgstr ""
+
+msgid "This domain only"
+msgstr ""
+
+msgid "Include subdomains"
+msgstr ""
+
+msgid "\"%s\" is not in the current subscription, so this rule is inactive for now"
+msgstr ""
+
+msgid "The current subscription has no proxy groups, so this rule is inactive for now"
+msgstr ""
+
+msgid "Proxy (%s)"
+msgstr ""
+
+msgid "Invalid format: enter a domain or a single IP, e.g. example.com or 1.2.3.4 (wildcards and CIDR ranges are not supported)"
+msgstr ""
+
+msgid "At most %d rules"
+msgstr ""
+
+msgid "No subscription is in use"
+msgstr ""
+
+msgid "The core is too old; update it before syncing."
+msgstr ""
+
+msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
+msgstr ""
+
+msgid "This IP goes"
+msgstr ""
+
+msgid "This domain goes"
+msgstr ""
+
+msgid "No proxy group"
+msgstr ""
+
+msgid "Follow the main proxy group (%s)"
+msgstr ""
+
+msgid "Pick a proxy group"
+msgstr ""
+
+msgid "Current rule"
+msgstr ""
+
+msgid "No local rule yet; traffic follows the subscription rules"
+msgstr ""
+
+msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
+msgstr ""
+
+msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
+msgstr ""
+
+msgid "Saving and reloading the core…"
+msgstr ""
+
+msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
+msgstr ""
+
+msgid "If you keep it, the subscription still carries this rule."
+msgstr ""
+
+msgid "Remove from this router only"
+msgstr ""
+
+msgid "Could not remove it from the panel"
+msgstr ""
+
+msgid "Remove from the panel"
+msgstr ""
+
+msgid "Search host, IP, rule or node"
+msgstr ""
+
+msgid "%d connections"
+msgstr ""
+
+msgid "\"Core Only\" is on: mixin does not take effect, so local rules do not apply either."
+msgstr ""
+
+msgid "This connection has no usable domain or IP"
+msgstr ""
+
+msgid "Choose route"
+msgstr ""
+
+msgid "No matching connections"
+msgstr ""
+
+msgid "No active connections"
+msgstr ""
+
+msgid "Showing the newest %d of %d connections; use the search box to narrow down."
+msgstr ""
+
+msgid "The running config has no external controller, so connections cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr ""
+
+msgid "Match type"
+msgstr ""
+
+msgid "The input is an IP, so it is matched as an IP"
+msgstr ""
+
+msgid "example.com and all of its subdomains (DOMAIN-SUFFIX)"
+msgstr ""
+
+msgid "Only this one domain (DOMAIN)"
+msgstr ""
+
+msgid "Domain or IP, e.g. example.com"
+msgstr ""
+
+msgid "Edit rule"
+msgstr ""
+
+msgid "Add rule"
+msgstr ""
+
+msgid "You can paste a URL directly: the scheme, path and port are removed. Wildcards and CIDR ranges are not supported."
+msgstr ""
+
+msgid "Rule action"
+msgstr ""
+
+msgid "%s (not in the current subscription)"
+msgstr ""
+
+msgid "Proxy group"
+msgstr ""
+
+msgid "Follow the main proxy group: the group the subscription's catch-all rule points to; it follows along when you change subscriptions. A rule whose group is not in the current subscription is inactive for now."
+msgstr ""
+
+msgid "All synced to \"%s\""
+msgstr ""
+
+msgid "%d not synced · written to \"%s\""
+msgstr ""
+
+msgid "%d rules · effective in rule mode"
+msgstr ""
+
+msgid "Sync to the panel…"
+msgstr ""
+
+msgid "Upload only: the rules on this router are written into the current subscription (and into the template too when you are an admin and the subscription has one), merged by domain; rules uploaded from other devices are kept. You preview first and nothing is written until you confirm."
+msgstr ""
+
+msgid "Synced"
+msgstr ""
+
+msgid "Not synced"
+msgstr ""
+
+msgid "Added (%d)"
+msgstr ""
+
+msgid "None added yet"
+msgstr ""
+
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
+msgstr ""
+
+msgid "The rules are written into this template only: every subscription that uses it carries them"
+msgstr ""
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules"
+msgstr ""
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules (%d rules use a group the template does not have and are not written into the template)"
+msgstr ""
+
+msgid "Cannot sync"
+msgstr ""
+
+msgid "No changes to sync"
+msgstr ""
+
+msgid "Sync %d rules to the panel"
+msgstr ""
+
+msgid "Added %d"
+msgstr ""
+
+msgid "Updated %d"
+msgstr ""
+
+msgid "Removed %d"
+msgstr ""
+
+msgid "Skipped %d"
+msgstr ""
+
+msgid "written into template %s"
+msgstr ""
+
+msgid "also written into template %s"
+msgstr ""
+
+msgid "The panel's copy has no \"%s\"; skipped"
+msgstr ""
+
+msgid "Skipped: %s"
+msgstr ""
+
+msgid "The panel does not accept this rule; skipped"
+msgstr ""
+
+msgid "Sync to the panel"
+msgstr ""
+
+msgid "Asking the panel for a preview…"
+msgstr ""
+
+msgid "Synced to the panel"
+msgstr ""
+
+msgid "The panel updates the subscription; online clients switch to the new config shortly."
+msgstr ""
+
+msgid "Current subscription \"%s\""
+msgstr ""
+
+msgid "Template %s"
+msgstr ""
+
+msgid "Panel template"
+msgstr ""
+
+msgid "Where it is written"
+msgstr ""
+
+msgid "This sync"
+msgstr ""
+
+msgid "Rules to add"
+msgstr ""
+
+msgid "Route updated"
+msgstr ""
+
+msgid "Already the same"
+msgstr ""
+
+msgid "Rules skipped"
+msgstr ""
+
+msgid "After syncing, the panel has %d rules in this set (rules uploaded from other devices are kept)."
+msgstr ""
+
+msgid "Groups the panel's copy does not have"
+msgstr ""
+
+msgid "Skip these rules"
+msgstr ""
+
+msgid "Use the main proxy group instead (%s)"
+msgstr ""
+
+msgid "The panel does not create proxy groups for you."
+msgstr ""
+
+msgid "Rules (%d)"
+msgstr ""
+
+msgid "After writing, the panel updates the subscription and online clients (this router included) switch to the new config shortly. The rules on this router are kept."
+msgstr ""
+
+msgid "Could not load local rules. Make sure the MeowX packages are all updated to the same version, then try again."
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Close"
+msgstr ""

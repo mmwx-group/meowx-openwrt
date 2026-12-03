@@ -1822,3 +1822,300 @@ msgstr "Сессия панели истекла: войдите снова в �
 
 msgid "Could not get return routes and unlocks: %s"
 msgstr "Не удалось получить маршруты и разблокировки: %s"
+
+msgid "Live Connections"
+msgstr "Соединения"
+
+msgid "Local Rules"
+msgstr "Локальные правила"
+
+msgid "Local rule: direct"
+msgstr "Напрямую"
+
+msgid "Local rule: proxy"
+msgstr "Прокси"
+
+msgid "Local rule: reject"
+msgstr "Отклонить"
+
+msgid "This domain only"
+msgstr "Только этот домен"
+
+msgid "Include subdomains"
+msgstr "С поддоменами"
+
+msgid "\"%s\" is not in the current subscription, so this rule is inactive for now"
+msgstr "Группы «%s» нет в текущей подписке, правило пока не действует"
+
+msgid "The current subscription has no proxy groups, so this rule is inactive for now"
+msgstr "В текущей подписке нет групп прокси, правило пока не действует"
+
+msgid "Proxy (%s)"
+msgstr "Прокси (%s)"
+
+msgid "Invalid format: enter a domain or a single IP, e.g. example.com or 1.2.3.4 (wildcards and CIDR ranges are not supported)"
+msgstr "Неверный формат: укажите домен или один IP, например example.com или 1.2.3.4 (маски и подсети не поддерживаются)"
+
+msgid "At most %d rules"
+msgstr "Не более %d правил"
+
+msgid "No subscription is in use"
+msgstr "Сейчас не используется ни одна подписка"
+
+msgid "The core is too old; update it before syncing."
+msgstr "Ядро слишком старое: обновите его, чтобы синхронизировать"
+
+msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
+msgstr "Правило сохранено, но перезагрузка не удалась, рабочая конфигурация не изменена: %s"
+
+msgid "This IP goes"
+msgstr "Этот IP идёт"
+
+msgid "This domain goes"
+msgstr "Этот домен идёт"
+
+msgid "No proxy group"
+msgstr "Нет группы прокси"
+
+msgid "Follow the main proxy group (%s)"
+msgstr "Как основная группа прокси (%s)"
+
+msgid "Pick a proxy group"
+msgstr "Выбрать группу прокси"
+
+msgid "Current rule"
+msgstr "Текущее правило"
+
+msgid "No local rule yet; traffic follows the subscription rules"
+msgstr "Локального правила пока нет, действуют правила подписки"
+
+msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
+msgstr "Сейчас режим «%s», локальные правила не действуют (только в режиме правил)."
+
+msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
+msgstr "Действует только в режиме правил и имеет приоритет над правилами подписки. При сохранении ядро перезагружается, текущие соединения разрываются."
+
+msgid "Saving and reloading the core…"
+msgstr "Сохранение и перезагрузка ядра…"
+
+msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
+msgstr "«%s» уже синхронизировано с панелью. Удалить и с панели?"
+
+msgid "If you keep it, the subscription still carries this rule."
+msgstr "Если оставить, правило останется в подписке."
+
+msgid "Remove from this router only"
+msgstr "Только с роутера"
+
+msgid "Could not remove it from the panel"
+msgstr "Не удалось удалить с панели"
+
+msgid "Remove from the panel"
+msgstr "Удалить с панели"
+
+msgid "Search host, IP, rule or node"
+msgstr "Поиск: хост, IP, правило или узел"
+
+msgid "%d connections"
+msgstr "Соединений: %d"
+
+msgid "\"Core Only\" is on: mixin does not take effect, so local rules do not apply either."
+msgstr "Включено «Только ядро»: mixin не применяется, локальные правила тоже."
+
+msgid "This connection has no usable domain or IP"
+msgstr "У этого соединения нет домена или IP"
+
+msgid "Choose route"
+msgstr "Маршрут"
+
+msgid "No matching connections"
+msgstr "Нет подходящих соединений"
+
+msgid "No active connections"
+msgstr "Нет активных соединений"
+
+msgid "Showing the newest %d of %d connections; use the search box to narrow down."
+msgstr "Показаны последние %d из %d соединений; сузьте список поиском."
+
+msgid "The running config has no external controller, so connections cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr "В рабочей конфигурации нет внешнего контроллера, соединения показать нельзя. Укажите адрес API в «Настройки mixin → Настройки внешнего управления» и перезагрузите службу."
+
+msgid "Match type"
+msgstr "Тип сопоставления"
+
+msgid "The input is an IP, so it is matched as an IP"
+msgstr "Введён IP — сопоставление по IP"
+
+msgid "example.com and all of its subdomains (DOMAIN-SUFFIX)"
+msgstr "example.com и все его поддомены (DOMAIN-SUFFIX)"
+
+msgid "Only this one domain (DOMAIN)"
+msgstr "Только этот домен (DOMAIN)"
+
+msgid "Domain or IP, e.g. example.com"
+msgstr "Домен или IP, например example.com"
+
+msgid "Edit rule"
+msgstr "Изменить правило"
+
+msgid "Add rule"
+msgstr "Добавить правило"
+
+msgid "You can paste a URL directly: the scheme, path and port are removed. Wildcards and CIDR ranges are not supported."
+msgstr "Можно вставить URL целиком: схема, путь и порт будут убраны. Маски и подсети не поддерживаются."
+
+msgid "Rule action"
+msgstr "Действие"
+
+msgid "%s (not in the current subscription)"
+msgstr "%s (нет в текущей подписке)"
+
+msgid "Proxy group"
+msgstr "Группа прокси"
+
+msgid "Follow the main proxy group: the group the subscription's catch-all rule points to; it follows along when you change subscriptions. A rule whose group is not in the current subscription is inactive for now."
+msgstr "Основная группа прокси — та, на которую указывает итоговое правило подписки; при смене подписки она меняется сама. Правило с группой, которой нет в текущей подписке, пока не действует."
+
+msgid "All synced to \"%s\""
+msgstr "Всё синхронизировано с «%s»"
+
+msgid "%d not synced · written to \"%s\""
+msgstr "Не синхронизировано: %d · запись в «%s»"
+
+msgid "%d rules · effective in rule mode"
+msgstr "Правил: %d · действуют в режиме правил"
+
+msgid "Sync to the panel…"
+msgstr "Синхронизировать с панелью…"
+
+msgid "Upload only: the rules on this router are written into the current subscription (and into the template too when you are an admin and the subscription has one), merged by domain; rules uploaded from other devices are kept. You preview first and nothing is written until you confirm."
+msgstr "Только выгрузка: правила с роутера записываются в текущую подписку (и в шаблон, если вы администратор и подписка с ним связана), объединяются по домену; правила с других устройств сохраняются. Сначала предпросмотр, запись — только после подтверждения."
+
+msgid "Synced"
+msgstr "Синхронизировано"
+
+msgid "Not synced"
+msgstr "Не синхронизировано"
+
+msgid "Added (%d)"
+msgstr "Добавлено (%d)"
+
+msgid "None added yet"
+msgstr "Пока ничего не добавлено"
+
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
+msgstr "Действуют только в режиме правил, перед правилами подписки и правилами из «Настройки mixin»; проверяются сверху вниз, новые — первыми. «Прокси» может следовать основной группе прокси подписки или использовать выбранную группу; правило с группой, которой нет в текущей подписке, пока не действует. При сохранении ядро перезагружается, текущие соединения разрываются. Правило можно задать и прямо из соединения на вкладке «Соединения»."
+
+msgid "The rules are written into this template only: every subscription that uses it carries them"
+msgstr "Правила записываются только в этот шаблон: они попадут во все подписки, которые его используют"
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules"
+msgstr "Вы администратор, и подписка связана с этим шаблоном: правила попадут во все подписки, которые его используют"
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules (%d rules use a group the template does not have and are not written into the template)"
+msgstr "Вы администратор, и подписка связана с этим шаблоном: правила попадут во все подписки, которые его используют (правил с группой, которой нет в шаблоне: %d — они в шаблон не записываются)"
+
+msgid "Cannot sync"
+msgstr "Синхронизация невозможна"
+
+msgid "No changes to sync"
+msgstr "Нет изменений для синхронизации"
+
+msgid "Sync %d rules to the panel"
+msgstr "Синхронизировать с панелью (правил: %d)"
+
+msgid "Added %d"
+msgstr "Добавлено: %d"
+
+msgid "Updated %d"
+msgstr "Обновлено: %d"
+
+msgid "Removed %d"
+msgstr "Удалено: %d"
+
+msgid "Skipped %d"
+msgstr "Пропущено: %d"
+
+msgid "written into template %s"
+msgstr "записано в шаблон %s"
+
+msgid "also written into template %s"
+msgstr "также записано в шаблон %s"
+
+msgid "The panel's copy has no \"%s\"; skipped"
+msgstr "В копии на панели нет «%s», пропущено"
+
+msgid "Skipped: %s"
+msgstr "Пропущено: %s"
+
+msgid "The panel does not accept this rule; skipped"
+msgstr "Панель не принимает это правило, пропущено"
+
+msgid "Sync to the panel"
+msgstr "Синхронизация с панелью"
+
+msgid "Asking the panel for a preview…"
+msgstr "Запрос предпросмотра у панели…"
+
+msgid "Synced to the panel"
+msgstr "Синхронизировано с панелью"
+
+msgid "The panel updates the subscription; online clients switch to the new config shortly."
+msgstr "Панель обновит подписку; клиенты в сети скоро получат новую конфигурацию."
+
+msgid "Current subscription \"%s\""
+msgstr "Текущая подписка «%s»"
+
+msgid "Template %s"
+msgstr "Шаблон %s"
+
+msgid "Panel template"
+msgstr "Шаблон"
+
+msgid "Where it is written"
+msgstr "Куда записывается"
+
+msgid "This sync"
+msgstr "Эта синхронизация"
+
+msgid "Rules to add"
+msgstr "Новые"
+
+msgid "Route updated"
+msgstr "Маршрут обновлён"
+
+msgid "Already the same"
+msgstr "Уже совпадают"
+
+msgid "Rules skipped"
+msgstr "Пропущено"
+
+msgid "After syncing, the panel has %d rules in this set (rules uploaded from other devices are kept)."
+msgstr "После синхронизации в этом наборе на панели будет правил: %d (правила с других устройств сохраняются)."
+
+msgid "Groups the panel's copy does not have"
+msgstr "Группы, которых нет в копии на панели"
+
+msgid "Skip these rules"
+msgstr "Пропустить эти правила"
+
+msgid "Use the main proxy group instead (%s)"
+msgstr "Использовать основную группу прокси (%s)"
+
+msgid "The panel does not create proxy groups for you."
+msgstr "Панель не создаёт группы прокси за вас."
+
+msgid "Rules (%d)"
+msgstr "Правила (%d)"
+
+msgid "After writing, the panel updates the subscription and online clients (this router included) switch to the new config shortly. The rules on this router are kept."
+msgstr "После записи панель обновит подписку, и клиенты в сети (включая этот роутер) скоро получат новую конфигурацию. Правила на роутере сохраняются."
+
+msgid "Could not load local rules. Make sure the MeowX packages are all updated to the same version, then try again."
+msgstr "Не удалось загрузить локальные правила. Убедитесь, что все пакеты MeowX обновлены до одной версии, и повторите."
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Close"
+msgstr "Закрыть"

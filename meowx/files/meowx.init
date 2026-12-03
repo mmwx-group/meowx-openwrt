@@ -323,9 +323,9 @@ mixin_profile() {
 			yq -M -i 'del(.sniffer.sniff)' "$profile_path"
 		fi
 		if [ "$mixin_file_content" = 0 ]; then
-			ucode -S "$MIXIN_UC" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" -
+			ucode -S "$MIXIN_UC" "$profile_path" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" -
 		elif [ "$mixin_file_content" = 1 ]; then
-			ucode -S "$MIXIN_UC" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" "$MIXIN_FILE_PATH" -
+			ucode -S "$MIXIN_UC" "$profile_path" | yq -M -p json -o yaml | yq -M -i eval-all '... comments="" | . as $item ireduce ({}; . * $item ) | .proxies = .meowx-proxies + .proxies | del(.meowx-proxies) | .proxy-groups = .meowx-proxy-groups + .proxy-groups | del(.meowx-proxy-groups) | .rules = .meowx-rules + .rules | del(.meowx-rules) | explode(.)' "$profile_path" "$MIXIN_FILE_PATH" -
 		fi
 		if [ "$proxy_enabled" = 1 ]; then
 			if yq -M -e 'has("tun")' "$profile_path" > /dev/null 2>&1; then

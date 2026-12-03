@@ -5,6 +5,7 @@
 import { access, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { get_users, get_groups, get_cgroups, load_profile } from '/etc/meowx/ucode/include.uc';
+import { MAX_RULES, make_rule, stored_rule, rule_id, rule_text, wire_rule, upsert, group_context, resolve, load_brief, sync_scope, is_synced, mark_synced, forget_synced } from '/etc/meowx/ucode/local_rules.uc';
 
 // 拼进 shell 命令行的参数一律经它：整个值包进单引号，值里的单引号换成 '\''（popen 走 /bin/sh -c）
 function shell_quote(value) {
@@ -31,6 +32,54 @@ function api_target() {
 	};
 	api_cache = key != null ? target : null;
 	return target;
+}
+
+// 向内核控制接口发一个请求（api 方法与连接 / 本地规则都用）：回内核应答的 JSON；内核没在跑、没开外部控制回 {}
+function api_request(method, path, query, body) {
+	let result = {};
+
+	const target = api_target();
+	const api_listen = target.listen;
+	const api_tls_listen = target.tls_listen;
+	const api_secret = target.secret;
+	if (!api_listen && !api_tls_listen) {
+		return result;
+	}
+
+	const protocol = api_tls_listen ? 'https' : 'http';
+
+	const url = (api_tls_listen ?? api_listen) + path;
+
+	// 方法只放行 HTTP 动词，路径必须以 / 开头；其余参数（含节点名的路径、body、secret）都经 shell_quote，
+	// 以前直接包在单引号里，值里带单引号就能跳出来执行任意命令。没传 query / body 时不带这两个参数
+	// （以前会拼成字面量 'null'：请求地址多出 ?null、GET 也带上 body）
+	if (!match(method ?? '', /^(GET|POST|PUT|PATCH|DELETE)$/) || substr(path ?? '', 0, 1) != '/') {
+		return result;
+	}
+	let command = `curl --proto-default ${shell_quote(protocol)} --insecure --request ${shell_quote(method)}`;
+	if (api_secret != null) {
+		command += ` --oauth2-bearer ${shell_quote(api_secret)}`;
+	}
+	if (query != null) {
+		command += ` --url-query ${shell_quote(query)}`;
+	}
+	if (body != null) {
+		command += ` --data ${shell_quote(body)}`;
+	}
+	command += ` ${shell_quote(url)}`;
+	const process = popen(command);
+	if (process) {
+		const output = trim(process.read('all'));
+		process.close();
+		// 内核对 PUT 等回 204 空包、出错时可能回纯文本：不是 JSON 也别让整个 RPC 报错
+		try {
+			result = json(output || '{}');
+		} catch (e) {
+			result = { message: output };
+		}
+	}
+
+	return result;
 }
 
 const RUN_PROFILE = '/etc/meowx/run/config.yaml';
@@ -226,6 +275,206 @@ function start_upgrade(core_only) {
 		'if command -v setsid >/dev/null 2>&1; then setsid sh /var/run/meowx-upgrade.sh >/var/log/meowx-upgrade.log 2>&1 </dev/null & ' +
 		'else sh /var/run/meowx-upgrade.sh >/var/log/meowx-upgrade.log 2>&1 </dev/null & fi');
 	return { success: true, running: true };
+}
+
+// ---------- 本地规则（「连接」「本地规则」页签，规格 miaomiaowuC/Design/local-rules.md；纯逻辑在 /etc/meowx/ucode/local_rules.uc） ----------
+// 规则存 UCI 的 config local_rule（顺序 = 匹配顺序）；同步状态存 LOCAL_RULES_SYNC（主控主机|订阅键 + 每条上次同步成功时的去向）
+const LOCAL_RULES_SYNC = '/etc/meowx/local-rules-sync.json';
+
+// ucode 没有 Object.assign：把 extra 的键并进 base
+function local_rules_merge(base, extra) {
+	for (let key in keys(extra ?? {})) {
+		base[key] = extra[key];
+	}
+	return base;
+}
+
+function local_rules_read(uci) {
+	const rules = [];
+	uci.foreach('meowx', 'local_rule', (section) => {
+		const rule = stored_rule(section);   // 手改坏的条目静默跳过（下次保存时清掉）
+		if (rule != null) {
+			push(rules, rule);
+		}
+	});
+	return rules;
+}
+
+// 整组重写：local_rule 段都是匿名段、没有别处引用，删光再按顺序加回去最简单（顺序就是匹配顺序）
+function local_rules_write(uci, rules) {
+	const old = [];
+	uci.foreach('meowx', 'local_rule', (section) => {
+		push(old, section['.name']);
+	});
+	for (let name in old) {
+		uci.delete('meowx', name);
+	}
+	for (let rule in rules) {
+		const sid = uci.add('meowx', 'local_rule');
+		uci.set('meowx', sid, 'match', rule.match);
+		uci.set('meowx', sid, 'value', rule.value);
+		uci.set('meowx', sid, 'action', rule.action);
+		if (rule.group != null && rule.group != '') {
+			uci.set('meowx', sid, 'group', rule.group);
+		}
+	}
+	uci.commit('meowx');
+}
+
+// 当前配置里的代理组与主代理组（界面的菜单、每条规则「实际走哪」都从它来，与生成运行配置时同一个算法）：
+// 读哪份同「从订阅添加节点」（服务在跑 = 运行配置，没在跑 = 选中的配置）。按文件的修改时间 / 大小缓存，配置换了才重读
+let local_rules_ctx_cache = null;
+
+function local_rules_context() {
+	const path = akile_profile_path();
+	const st = stat(path);
+	const key = st ? `${path}:${st.mtime}:${st.size}:${st.inode}` : null;
+	if (key != null && local_rules_ctx_cache?.key == key) {
+		return local_rules_ctx_cache.ctx;
+	}
+	const ctx = group_context(st ? load_brief(path) : null, []);
+	local_rules_ctx_cache = key != null ? { key: key, ctx: ctx } : null;
+	return ctx;
+}
+
+// 在用的订阅（不是订阅返回 null）：段名、名字、订阅键（应答头 mmwx-sub-key）、地址（订阅地址 + 实时通道地址，
+// 内核用它们核对「是不是登录的这台主控的订阅」）
+function local_rules_subscription(uci) {
+	const profile = uci.get('meowx', 'config', 'profile') ?? '';
+	if (!match(profile, /^subscription:[A-Za-z0-9_]+$/)) {
+		return null;
+	}
+	const id = substr(profile, 13);
+	if (uci.get('meowx', id) != 'subscription') {
+		return null;
+	}
+	return {
+		id: id,
+		name: uci.get('meowx', id, 'name') ?? '',
+		key: trim(uci.get('meowx', id, 'sub_key') ?? ''),
+		urls: filter([ uci.get('meowx', id, 'url'), uci.get('meowx', id, 'realtime_url') ], (u) => type(u) == 'string' && u != '')
+	};
+}
+
+// 同步状态认「还是不是那份订阅」用的 scope：登录了、在用的是这台主控的订阅、订阅带订阅键才有；否则 null（界面不标已同步 / 未同步）
+function local_rules_scope(sub) {
+	if (sub == null || sub.key == '') {
+		return null;
+	}
+	const panel = json(readfile('/etc/meowx/panel.json') ?? 'null');
+	const host = url_parts(panel?.base)?.host;
+	if (!host || !panel?.token) {
+		return null;
+	}
+	const mine = [ host, url_parts(panel?.sub_base)?.host ];
+	for (let u in sub.urls) {
+		const h = url_parts(u)?.host;
+		if (h && index(mine, h) >= 0) {
+			return sync_scope(host, sub.key);
+		}
+	}
+	return null;
+}
+
+function local_rules_sync_load() {
+	let st = null;
+	try {
+		st = json(readfile(LOCAL_RULES_SYNC) ?? 'null');
+	} catch (e) {
+		st = null;
+	}
+	return type(st) == 'object' ? st : {};
+}
+
+function local_rules_sync_save(st) {
+	const tmp = LOCAL_RULES_SYNC + '.tmp';
+	return writefile(tmp, sprintf('%J', st)) != null && rename(tmp, LOCAL_RULES_SYNC);
+}
+
+// 给界面的整份状态：规则（带规则文本、实际目标 / 不生效的原因、同步状态）、主代理组与可选的组、出站模式、能不能同步
+function local_rules_state(uci, extra) {
+	const rules = local_rules_read(uci);
+	const ctx = local_rules_context();
+	const sub = local_rules_subscription(uci);
+	const scope = local_rules_scope(sub);
+	const sync = local_rules_sync_load();
+	let unsynced = 0;
+	const out = map(rules, (rule) => {
+		const r = resolve(rule, ctx);
+		const synced = scope != null ? is_synced(sync, rule, scope) : null;
+		if (synced === false) {
+			unsynced++;
+		}
+		return {
+			id: rule_id(rule), match: rule.match, value: rule.value, action: rule.action, group: rule.group ?? '',
+			text: rule_text(rule), target: r.target, inactive: r.inactive, synced: synced
+		};
+	});
+	const running = service_running();
+	// 出站模式：内核在跑问内核（节点页切模式是即时改内核的），没在跑看混入配置里记的
+	let mode = null;
+	if (running) {
+		mode = api_request('GET', '/configs')?.mode;
+	}
+	mode = lc(`${mode ?? uci.get('meowx', 'mixin', 'mode') ?? ''}`);
+	return local_rules_merge({
+		success: true,
+		rules: out,
+		max: MAX_RULES,
+		main_group: ctx.main,
+		groups: ctx.selectable,
+		mode: mode,
+		running: running,
+		core_only: uci.get('meowx', 'config', 'core_only') == '1',
+		// 不是订阅（本地文件 / 没选配置）不能同步；别的原因（没登录、不是这台主控的订阅、没有订阅键、内核太旧）由内核回
+		sync: { subscription: sub != null, name: sub?.name ?? '', tracked: scope != null, unsynced: unsynced }
+	}, extra);
+}
+
+// 规则改了：服务在跑就重载一次（同保存别的页面：重新生成运行配置、测试通过才换上）。没在跑的下次启动生效
+function local_rules_apply() {
+	if (!service_running()) {
+		return { applied: null };
+	}
+	const rc = system('/etc/init.d/meowx reload >/dev/null 2>&1');
+	return rc == 0 ? { applied: true } : { applied: false, apply_error: read_last_error().error };
+}
+
+// 同步到主控：请求 JSON 写临时文件、重定向到内核子命令的标准输入（规则里的域名 / 组名不上命令行）。
+// 回内核输出的那一行 JSON（主控的应答原样，或 { success: false, error }）；不是 JSON 的输出原样带回给界面显示
+function local_rules_panel(cmd, request, sub) {
+	const tmp = '/tmp/meowx-local-rules.' + hexenc(readfile('/dev/urandom', 6)) + '.json';
+	if (writefile(tmp, sprintf('%J', request)) == null) {
+		return { success: false, error: 'cannot write ' + tmp };
+	}
+	let command = `/usr/bin/meowx-core panel local-rules ${cmd}`;
+	if (sub.key != '') {
+		command += ` --sub-key ${shell_quote(sub.key)}`;
+	}
+	for (let u in sub.urls) {
+		command += ` --sub-url ${shell_quote(u)}`;
+	}
+	// 标准输出是那一行 JSON；标准错误另存，只在输出不是 JSON 时（内核崩了、被换成别的程序）拿来当原因
+	const process = popen(`${command} < ${shell_quote(tmp)} 2>${shell_quote(tmp + '.err')}`);
+	if (!process) {
+		unlink(tmp);
+		return { success: false, error: 'meowx-core not found' };
+	}
+	const output = trim(process.read('all'));
+	process.close();
+	const errors = trim(readfile(tmp + '.err') ?? '');
+	unlink(tmp);
+	unlink(tmp + '.err');
+	let res = null;
+	try {
+		res = json(output || 'null');
+	} catch (e) {
+		res = null;
+	}
+	if (type(res) != 'object' || type(res.success) != 'bool') {
+		return { success: false, error: substr(output || errors, 0, 400) || 'no output', raw: true };
+	}
+	return res;
 }
 
 const methods = {
@@ -794,58 +1043,124 @@ const methods = {
 			return { success: true };
 		}
 	},
+	// 「连接」页签：内核的当前连接（GET /connections），只留界面用的字段、最新的 500 条——连接多时整份应答有几百 KB 到上 MB，
+	// 原样经 ubus 传给浏览器太重（ubus 单条消息还有上限）。没在跑 / 没开外部控制回 success: false
+	connections: {
+		call: function() {
+			const res = api_request('GET', '/connections');
+			if (type(res) != 'object' || !exists(res, 'downloadTotal') || type(res.connections ?? []) != 'array') {
+				return { success: false, error: res?.message };
+			}
+			const list = filter(res.connections ?? [], (c) => type(c) == 'object' && type(c.metadata) == 'object');
+			// start 是同一时区的 RFC 3339 时间，按字符串比就是按时间比；新的在前
+			sort(list, (a, b) => (a.start == b.start ? 0 : (a.start < b.start ? 1 : -1)));
+			return {
+				success: true,
+				total: length(list),
+				upload: res.uploadTotal,
+				download: res.downloadTotal,
+				connections: map(slice(list, 0, 500), (c) => ({
+					id: c.id,
+					host: c.metadata.host || c.metadata.sniffHost || '',
+					ip: c.metadata.destinationIP ?? '',
+					port: c.metadata.destinationPort ?? '',
+					network: c.metadata.network ?? '',
+					source: c.metadata.sourceIP ?? '',
+					chains: c.chains ?? [],
+					rule: c.rule ?? '',
+					payload: c.rulePayload ?? '',
+					upload: c.upload ?? 0,
+					download: c.download ?? 0,
+					start: c.start ?? ''
+				}))
+			};
+		}
+	},
+	// 本地规则：action = list / set / remove / preview / sync / remove_remote，参数在 data 里。
+	//   list           整份状态（local_rules_state）
+	//   set            data = { input, match, action, group, replacing?, front? }：输入在这里规范化（去协议头 / 路径 / 端口…），
+	//                  同一个（匹配方式, 值）原地改去向，新的放最前（front = 连接页点的：已有的也挪到最前）；存完服务在跑就重载。
+	//                  error = invalid（格式不对）/ limit（满 1000 条）
+	//   remove         data = { id }：删掉；回 removed（那条规则）与 was_synced（删之前是不是已同步：界面据此问「也从主控删掉吗」）
+	//   preview / sync data = { on_missing: skip | main }：把本机全部规则交给 meowx-core panel local-rules，回主控的应答；
+	//                  sync 成功后按应答的 synced 记同步状态
+	//   remove_remote  data = { match, value }：发一次只带 remove 的 sync
+	local_rules: {
+		args: { action: 'action', data: {} },
+		call: function(req) {
+			const action = req.args?.action ?? 'list';
+			const data = type(req.args?.data) == 'object' ? req.args.data : {};
+			const uci = cursor();
+			uci.load('meowx');
+			if (action == 'list') {
+				return local_rules_state(uci);
+			}
+			if (action == 'set') {
+				const rule = make_rule(data.input, data.match, data.action, data.group);
+				if (rule == null) {
+					return { success: false, error: 'invalid' };
+				}
+				const rules = local_rules_read(uci);
+				const replacing = type(data.replacing) == 'string' && data.replacing != '' ? data.replacing : null;
+				const next = upsert(rules, rule, replacing, data.front === true);
+				if (next == null) {
+					return { success: false, error: 'limit' };
+				}
+				// 再点一次同样的去向：什么都没变，不写、不重载
+				if (sprintf('%J', next) == sprintf('%J', rules)) {
+					return local_rules_state(uci, { rule: rule_id(rule), applied: null });
+				}
+				local_rules_write(uci, next);
+				// 编辑时改了域名 / 匹配方式：旧的那条不在了，它的同步记录不留
+				if (replacing != null && replacing != rule_id(rule)) {
+					local_rules_sync_save(forget_synced(local_rules_sync_load(), replacing));
+				}
+				return local_rules_state(uci, local_rules_merge({ rule: rule_id(rule) }, local_rules_apply()));
+			}
+			if (action == 'remove') {
+				const rules = local_rules_read(uci);
+				const removed = filter(rules, (r) => rule_id(r) == data.id)[0];
+				if (removed == null) {
+					return local_rules_state(uci, { applied: null });
+				}
+				const was_synced = is_synced(local_rules_sync_load(), removed, local_rules_scope(local_rules_subscription(uci)));
+				local_rules_write(uci, filter(rules, (r) => rule_id(r) != data.id));
+				local_rules_sync_save(forget_synced(local_rules_sync_load(), data.id));
+				return local_rules_state(uci, local_rules_merge({ removed: wire_rule(removed), was_synced: was_synced }, local_rules_apply()));
+			}
+			if (index([ 'preview', 'sync', 'remove_remote' ], action) < 0) {
+				return { success: false, error: 'invalid action' };
+			}
+			const sub = local_rules_subscription(uci);
+			if (sub == null) {
+				return { success: false, error: 'no_subscription' };
+			}
+			if (action == 'remove_remote') {
+				const target = stored_rule({ match: data.match, value: data.value, action: 'direct' });
+				if (target == null) {
+					return { success: false, error: 'invalid' };
+				}
+				return local_rules_panel('sync', { rules: [], remove: [ { match: target.match, value: target.value } ], on_missing: 'skip' }, sub);
+			}
+			const rules = local_rules_read(uci);
+			const res = local_rules_panel(action, {
+				rules: map(rules, wire_rule),
+				remove: [],
+				on_missing: data.on_missing == 'main' ? 'main' : 'skip'
+			}, sub);
+			if (action == 'sync' && res.success === true) {
+				const scope = local_rules_scope(sub);
+				if (scope != null) {
+					local_rules_sync_save(mark_synced(local_rules_sync_load(), res.synced, rules, scope));
+				}
+			}
+			return res;
+		}
+	},
 	api: {
 		args: { method: 'method', path: 'path', query: 'query', body: 'body' },
 		call: function(req) {
-			let result = {};
-
-			const method = req.args?.method;
-			const path = req.args?.path;
-			const query = req.args?.query;
-			const body = req.args?.body;
-
-			const target = api_target();
-			const api_listen = target.listen;
-			const api_tls_listen = target.tls_listen;
-			const api_secret = target.secret;
-			if (!api_listen && !api_tls_listen) {
-				return result;
-			}
-
-			const protocol = api_tls_listen ? 'https' : 'http';
-
-			const url = (api_tls_listen ?? api_listen) + path;
-
-			// 方法只放行 HTTP 动词，路径必须以 / 开头；其余参数（含节点名的路径、body、secret）都经 shell_quote，
-			// 以前直接包在单引号里，值里带单引号就能跳出来执行任意命令。没传 query / body 时不带这两个参数
-			// （以前会拼成字面量 'null'：请求地址多出 ?null、GET 也带上 body）
-			if (!match(method ?? '', /^(GET|POST|PUT|PATCH|DELETE)$/) || substr(path ?? '', 0, 1) != '/') {
-				return result;
-			}
-			let command = `curl --proto-default ${shell_quote(protocol)} --insecure --request ${shell_quote(method)}`;
-			if (api_secret != null) {
-				command += ` --oauth2-bearer ${shell_quote(api_secret)}`;
-			}
-			if (query != null) {
-				command += ` --url-query ${shell_quote(query)}`;
-			}
-			if (body != null) {
-				command += ` --data ${shell_quote(body)}`;
-			}
-			command += ` ${shell_quote(url)}`;
-			const process = popen(command);
-			if (process) {
-				const output = trim(process.read('all'));
-				process.close();
-				// 内核对 PUT 等回 204 空包、出错时可能回纯文本：不是 JSON 也别让整个 RPC 报错
-				try {
-					result = json(output || '{}');
-				} catch (e) {
-					result = { message: output };
-				}
-			}
-
-			return result;
+			return api_request(req.args?.method, req.args?.path, req.args?.query, req.args?.body);
 		}
 	},
 	get_identifiers: {

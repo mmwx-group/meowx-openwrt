@@ -2486,3 +2486,300 @@ msgstr "主控登入已失效：在「插件設定」裡重新登入主控後顯
 
 msgid "Could not get return routes and unlocks: %s"
 msgstr "回程與解鎖沒取到：%s"
+
+msgid "Live Connections"
+msgstr "連線"
+
+msgid "Local Rules"
+msgstr "本機規則"
+
+msgid "Local rule: direct"
+msgstr "直連"
+
+msgid "Local rule: proxy"
+msgstr "代理"
+
+msgid "Local rule: reject"
+msgstr "拒絕"
+
+msgid "This domain only"
+msgstr "僅此網域"
+
+msgid "Include subdomains"
+msgstr "含子網域"
+
+msgid "\"%s\" is not in the current subscription, so this rule is inactive for now"
+msgstr "「%s」不在目前訂閱，暫不生效"
+
+msgid "The current subscription has no proxy groups, so this rule is inactive for now"
+msgstr "目前訂閱沒有代理組，暫不生效"
+
+msgid "Proxy (%s)"
+msgstr "代理（%s）"
+
+msgid "Invalid format: enter a domain or a single IP, e.g. example.com or 1.2.3.4 (wildcards and CIDR ranges are not supported)"
+msgstr "格式不對：填網域或單個 IP，如 example.com、1.2.3.4（不支援萬用字元與網段）"
+
+msgid "At most %d rules"
+msgstr "最多 %d 條"
+
+msgid "No subscription is in use"
+msgstr "目前沒有在用的訂閱"
+
+msgid "The core is too old; update it before syncing."
+msgstr "核心版本太舊，更新後才能同步"
+
+msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
+msgstr "規則已儲存，但重載沒成功，執行中的設定保持不動：%s"
+
+msgid "This IP goes"
+msgstr "這個 IP 走"
+
+msgid "This domain goes"
+msgstr "這個網域走"
+
+msgid "No proxy group"
+msgstr "無代理組"
+
+msgid "Follow the main proxy group (%s)"
+msgstr "跟隨主代理組（%s）"
+
+msgid "Pick a proxy group"
+msgstr "指定代理組"
+
+msgid "Current rule"
+msgstr "目前規則"
+
+msgid "No local rule yet; traffic follows the subscription rules"
+msgstr "還沒有本機規則，按訂閱規則分流"
+
+msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
+msgstr "目前是%s模式，本機規則不生效（只在規則模式下生效）。"
+
+msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
+msgstr "只在規則模式下生效，優先於訂閱規則；儲存後核心重載一次，已有的連線會中斷。"
+
+msgid "Saving and reloading the core…"
+msgstr "正在儲存並重載核心…"
+
+msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
+msgstr "「%s」已經同步到主控，也從主控刪掉嗎？"
+
+msgid "If you keep it, the subscription still carries this rule."
+msgstr "不刪的話，訂閱裡仍會帶著這條規則。"
+
+msgid "Remove from this router only"
+msgstr "只刪本機"
+
+msgid "Could not remove it from the panel"
+msgstr "沒能從主控刪掉"
+
+msgid "Remove from the panel"
+msgstr "從主控刪掉"
+
+msgid "Search host, IP, rule or node"
+msgstr "搜尋網域、IP、規則或節點"
+
+msgid "%d connections"
+msgstr "%d 條連線"
+
+msgid "\"Core Only\" is on: mixin does not take effect, so local rules do not apply either."
+msgstr "「僅核心」開著：混入不生效，本機規則也不生效。"
+
+msgid "This connection has no usable domain or IP"
+msgstr "這條連線沒有可用的網域或 IP"
+
+msgid "Choose route"
+msgstr "選去向"
+
+msgid "No matching connections"
+msgstr "沒有符合的連線"
+
+msgid "No active connections"
+msgstr "目前沒有連線"
+
+msgid "Showing the newest %d of %d connections; use the search box to narrow down."
+msgstr "只顯示最新的 %d 條（共 %d 條），用搜尋框縮小範圍。"
+
+msgid "The running config has no external controller, so connections cannot be shown. Fill in the API listen address under Mixin Config → External Control Config, then reload the service."
+msgstr "執行中的設定沒有外部控制埠，無法顯示連線。請在「混入設定 → 外部控制設定」裡填上 API 監聽位址，然後重新載入服務。"
+
+msgid "Match type"
+msgstr "比對方式"
+
+msgid "The input is an IP, so it is matched as an IP"
+msgstr "輸入的是 IP，按 IP 比對"
+
+msgid "example.com and all of its subdomains (DOMAIN-SUFFIX)"
+msgstr "example.com 與它的所有子網域（DOMAIN-SUFFIX）"
+
+msgid "Only this one domain (DOMAIN)"
+msgstr "只比對這一個網域（DOMAIN）"
+
+msgid "Domain or IP, e.g. example.com"
+msgstr "網域或 IP，如 example.com"
+
+msgid "Edit rule"
+msgstr "編輯規則"
+
+msgid "Add rule"
+msgstr "新增規則"
+
+msgid "You can paste a URL directly: the scheme, path and port are removed. Wildcards and CIDR ranges are not supported."
+msgstr "可以直接貼上網址，會去掉協定頭、路徑與連接埠。不支援萬用字元與網段。"
+
+msgid "Rule action"
+msgstr "動作"
+
+msgid "%s (not in the current subscription)"
+msgstr "%s（不在目前訂閱）"
+
+msgid "Proxy group"
+msgstr "代理組"
+
+msgid "Follow the main proxy group: the group the subscription's catch-all rule points to; it follows along when you change subscriptions. A rule whose group is not in the current subscription is inactive for now."
+msgstr "跟隨主代理組：訂閱裡兜底規則指向的那個組，換訂閱後自動跟著變。指定的組不在目前訂閱裡時這條規則暫不生效。"
+
+msgid "All synced to \"%s\""
+msgstr "都已同步到「%s」"
+
+msgid "%d not synced · written to \"%s\""
+msgstr "%d 條未同步 · 寫進「%s」"
+
+msgid "%d rules · effective in rule mode"
+msgstr "%d 條 · 規則模式下生效"
+
+msgid "Sync to the panel…"
+msgstr "同步到主控…"
+
+msgid "Upload only: the rules on this router are written into the current subscription (and into the template too when you are an admin and the subscription has one), merged by domain; rules uploaded from other devices are kept. You preview first and nothing is written until you confirm."
+msgstr "只上傳：把本機的規則寫進目前訂閱（管理員在訂閱關聯了範本時同時寫進範本），按網域合併，別的裝置傳的保留。先預覽、確認後才寫入。"
+
+msgid "Synced"
+msgstr "已同步"
+
+msgid "Not synced"
+msgstr "未同步"
+
+msgid "Added (%d)"
+msgstr "已新增（%d）"
+
+msgid "None added yet"
+msgstr "尚未新增"
+
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
+msgstr "只在規則模式下生效，排在訂閱規則與「混入設定」的規則之前；從上往下比對，新加的在最前。「代理」可以跟隨訂閱的主代理組，也可以指定一個代理組；指定的組不在目前訂閱裡時這條暫不生效。儲存後核心重載一次，已有的連線會中斷。也可以在「連線」頁籤裡給一條連線直接設定。"
+
+msgid "The rules are written into this template only: every subscription that uses it carries them"
+msgstr "規則只寫進這個範本：用它的訂閱都會帶上這些規則"
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules"
+msgstr "你是管理員，這份訂閱關聯了這個範本：用它的訂閱都會帶上這些規則"
+
+msgid "You are an admin and this subscription is linked to this template: every subscription that uses it carries these rules (%d rules use a group the template does not have and are not written into the template)"
+msgstr "你是管理員，這份訂閱關聯了這個範本：用它的訂閱都會帶上這些規則（%d 條指定的組範本裡沒有，不寫進範本）"
+
+msgid "Cannot sync"
+msgstr "不能同步"
+
+msgid "No changes to sync"
+msgstr "沒有要同步的變更"
+
+msgid "Sync %d rules to the panel"
+msgstr "同步 %d 條到主控"
+
+msgid "Added %d"
+msgstr "新增 %d"
+
+msgid "Updated %d"
+msgstr "更新 %d"
+
+msgid "Removed %d"
+msgstr "刪除 %d"
+
+msgid "Skipped %d"
+msgstr "跳過 %d"
+
+msgid "written into template %s"
+msgstr "寫進了範本 %s"
+
+msgid "also written into template %s"
+msgstr "同時寫了範本 %s"
+
+msgid "The panel's copy has no \"%s\"; skipped"
+msgstr "主控那份裡沒有「%s」，跳過"
+
+msgid "Skipped: %s"
+msgstr "跳過：%s"
+
+msgid "The panel does not accept this rule; skipped"
+msgstr "主控不接受這條規則，跳過"
+
+msgid "Sync to the panel"
+msgstr "同步到主控"
+
+msgid "Asking the panel for a preview…"
+msgstr "正在向主控預覽…"
+
+msgid "Synced to the panel"
+msgstr "已同步到主控"
+
+msgid "The panel updates the subscription; online clients switch to the new config shortly."
+msgstr "主控會更新訂閱，線上的用戶端稍後自動換上新設定。"
+
+msgid "Current subscription \"%s\""
+msgstr "目前訂閱「%s」"
+
+msgid "Template %s"
+msgstr "範本 %s"
+
+msgid "Panel template"
+msgstr "範本"
+
+msgid "Where it is written"
+msgstr "寫到哪裡"
+
+msgid "This sync"
+msgstr "這次同步"
+
+msgid "Rules to add"
+msgstr "新增"
+
+msgid "Route updated"
+msgstr "更新去向"
+
+msgid "Already the same"
+msgstr "已經一樣"
+
+msgid "Rules skipped"
+msgstr "跳過"
+
+msgid "After syncing, the panel has %d rules in this set (rules uploaded from other devices are kept)."
+msgstr "同步後主控上這組規則共 %d 條（別的裝置傳的保留）。"
+
+msgid "Groups the panel's copy does not have"
+msgstr "指定的組主控那份裡沒有"
+
+msgid "Skip these rules"
+msgstr "跳過這些規則"
+
+msgid "Use the main proxy group instead (%s)"
+msgstr "改走主代理組（%s）"
+
+msgid "The panel does not create proxy groups for you."
+msgstr "主控不會替你新建代理組。"
+
+msgid "Rules (%d)"
+msgstr "規則（%d）"
+
+msgid "After writing, the panel updates the subscription and online clients (this router included) switch to the new config shortly. The rules on this router are kept."
+msgstr "寫入後主控會更新訂閱，線上的用戶端（包括這台）稍後自動換上新設定。本機的規則仍然保留。"
+
+msgid "Could not load local rules. Make sure the MeowX packages are all updated to the same version, then try again."
+msgstr "本機規則沒取到：確認 MeowX 的幾個套件都更新到了同一個版本後再試。"
+
+msgid "Edit"
+msgstr "編輯"
+
+msgid "Close"
+msgstr "關閉"
