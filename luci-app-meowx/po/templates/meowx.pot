@@ -2522,7 +2522,7 @@ msgstr ""
 msgid "The core is too old; update it before syncing."
 msgstr ""
 
-msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
+msgid "The rule is saved, but the core did not load it and the running config is unchanged: %s"
 msgstr ""
 
 msgid "This IP goes"
@@ -2549,10 +2549,10 @@ msgstr ""
 msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
 msgstr ""
 
-msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
+msgid "Only works in rule mode and takes priority over subscription rules; it applies to new connections from now on."
 msgstr ""
 
-msgid "Saving and reloading the core…"
+msgid "Saving and applying…"
 msgstr ""
 
 msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
@@ -2660,7 +2660,7 @@ msgstr ""
 msgid "None added yet"
 msgstr ""
 
-msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Takes effect as soon as it is saved; connections that are already open are not affected. You can also set a rule straight from a connection on the Connections tab."
 msgstr ""
 
 msgid "The rules are written into this template only: every subscription that uses it carries them"
@@ -2775,4 +2775,16 @@ msgid "Edit"
 msgstr ""
 
 msgid "Close"
+msgstr ""
+
+msgid "Sign in to the panel to sync"
+msgstr ""
+
+msgid "The subscription in use does not belong to the panel you are signed in to"
+msgstr ""
+
+msgid "This subscription carries no subscription ID: refresh it once and try again; if it still has none, the panel is too old"
+msgstr ""
+
+msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
 msgstr ""

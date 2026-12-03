@@ -440,3 +440,63 @@ export function forget_synced(state, id) {
 	}
 	return { scope: st.scope, entries: entries };
 };
+
+// ---------- 能不能同步到主控（外壳这边便宜就能判断的；同客户端 LocalRulesSyncStore.availability 的顺序与原因） ----------
+// panel = /etc/meowx/panel.json 的内容（base / token / sub_base），没登录是 null；
+// sub = 在用的订阅 { key: 订阅键（应答头 mmwx-sub-key，没有是空串）, urls: [ 订阅地址, 实时通道地址 ] }，在用的不是订阅是 null；
+// host_of(url) 取主机名（小写）。返回 { ok: true, scope } 或 { ok: false, reason }：
+//   not_logged_in    没登录主控
+//   no_subscription  当前没有在用的订阅（本地文件 / 没选配置）
+//   other_panel      在用的不是登录的这台主控的订阅（别家机场、别的主控：地址的主机名既不是主控地址也不是它的订阅域名）
+//   no_sub_key       是这台主控的订阅，但没带订阅标识（旧主控，或订阅是旧版本下载的、还没刷新过）
+// 判断不了的（登录过期、主控太旧没有这组接口、内核太旧）不在这里：点开同步后由内核说
+export function sync_availability(panel, sub, host_of) {
+	const panel_host = type(panel) == 'object' && type(panel.token) == 'string' && panel.token != '' ? host_of(panel.base) : null;
+	if (!panel_host) {
+		return { ok: false, reason: 'not_logged_in' };
+	}
+	if (type(sub) != 'object') {
+		return { ok: false, reason: 'no_subscription' };
+	}
+	const mine = [ panel_host, host_of(panel.sub_base) ];
+	let belongs = false;
+	for (let u in (type(sub.urls) == 'array' ? sub.urls : [])) {
+		const h = host_of(u);
+		if (h && index(mine, h) >= 0) {
+			belongs = true;
+			break;
+		}
+	}
+	if (!belongs) {
+		return { ok: false, reason: 'other_panel' };
+	}
+	if (type(sub.key) != 'string' || sub.key == '') {
+		return { ok: false, reason: 'no_sub_key' };
+	}
+	return { ok: true, scope: sync_scope(panel_host, sub.key) };
+};
+
+// ---------- 热重载（改了本地规则后让正在跑的内核重新读配置：PUT /configs，不带 force） ----------
+// 内核的应答 → 结果。code = curl 报的 HTTP 状态码（连不上是 000 / 空），body = 应答正文。
+//   204 / 200   收下了（内核先整份解析，通过才换上）
+//   000 / 空    连不上外部控制接口（没开、内核没在跑）：unreachable
+//   其余        内核没收，error 是它的原文（{"message": "..."}，如 400 = 配置解析不过；不是 JSON 就用正文）
+export function reload_result(code, body) {
+	const status = int(code ?? 0);
+	if (status == 204 || status == 200) {
+		return { ok: true };
+	}
+	if (!status) {
+		return { ok: false, unreachable: true, error: 'the external controller of the core is not reachable' };
+	}
+	let message = null;
+	try {
+		message = json(trim(body ?? '') || 'null')?.message;
+	} catch (e) {
+		message = null;
+	}
+	if (type(message) != 'string' || message == '') {
+		message = trim(body ?? '') || `HTTP ${status}`;
+	}
+	return { ok: false, unreachable: false, error: message };
+};

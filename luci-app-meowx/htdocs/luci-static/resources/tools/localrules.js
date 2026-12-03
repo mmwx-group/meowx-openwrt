@@ -50,21 +50,31 @@ function display(rule) {
     return { text: actionTitle(rule.action), reason: null };
 }
 
+// 不能同步到主控的原因（路由器这边就能判断的，文字同客户端）；别的原因（登录过期、主控或内核太旧）点开同步后由内核说
+function syncReason(reason) {
+    switch (reason) {
+    case 'not_logged_in': return _('Sign in to the panel to sync');
+    case 'no_subscription': return _('No subscription is in use');
+    case 'other_panel': return _('The subscription in use does not belong to the panel you are signed in to');
+    case 'no_sub_key': return _('This subscription carries no subscription ID: refresh it once and try again; if it still has none, the panel is too old');
+    default: return null;
+    }
+}
+
 // 保存 / 删除没成功时给用户看的一句话
 function errorText(res) {
     switch (res?.error) {
     case 'invalid': return _('Invalid format: enter a domain or a single IP, e.g. example.com or 1.2.3.4 (wildcards and CIDR ranges are not supported)');
     case 'limit': return _('At most %d rules').format(1000);
-    case 'no_subscription': return _('No subscription is in use');
-    default: return res?.error ? String(res.error) : _('Operation failed');
+    default: return syncReason(res?.error) ?? (res?.error ? String(res.error) : _('Operation failed'));
     }
 }
 
 // 同步没成功时的原因：内核回的原文；内核太旧（不认这个子命令）换成一句人话
 function syncErrorText(res) {
     const err = String(res?.error ?? '');
-    if (res?.error == 'no_subscription') {
-        return _('No subscription is in use');
+    if (syncReason(res?.error)) {
+        return syncReason(res.error);
     }
     if (/unknown command|unknown panel|usage: meowx-core/i.test(err)) {
         return _('The core is too old; update it before syncing.');
@@ -72,11 +82,15 @@ function syncErrorText(res) {
     return err || _('Operation failed');
 }
 
-// 规则存好了但没能套用（重载时新配置没通过，运行中的保持不动）：提示一下
+// 规则存好了但没能让内核换上（热重载没成功，运行中的配置原样不动、服务照常）：提示一下，带上原因（内核没收时是它的原文）
 function noteApply(res) {
-    if (res?.applied === false) {
-        ui.addNotification(null, E('p', {}, _('The rule is saved, but reloading failed and the running config is unchanged: %s').format(res.apply_error || '—')), 'warning');
+    if (res?.applied !== false) {
+        return;
     }
+    const text = res.apply_code == 3
+        ? _('The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded.')
+        : _('The rule is saved, but the core did not load it and the running config is unchanged: %s').format(res.apply_error || '—');
+    ui.addNotification(null, E('p', {}, text), 'warning');
 }
 
 // 这条连接出规则用的目标：有域名按域名，没有按 IP；都没有返回 null
@@ -210,9 +224,9 @@ function renderChooser(target, state, view, handlers) {
     const other = state.mode && state.mode != 'rule' ? modeTitle(state.mode) : null;
     children.push(E('div', { class: 'mx-lr__hint' + (other ? ' is-warn' : '') }, other
         ? _('The outbound mode is %s, so local rules do not apply (they only work in rule mode).').format(other)
-        : _('Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped.')));
+        : _('Only works in rule mode and takes priority over subscription rules; it applies to new connections from now on.')));
     if (busy) {
-        children.push(E('div', { class: 'mx-lr__hint' }, [E('span', { class: 'spinning' }, _('Saving and reloading the core…'))]));
+        children.push(E('div', { class: 'mx-lr__hint' }, [E('span', { class: 'spinning' }, _('Saving and applying…'))]));
     }
     return E('div', { class: 'mx-lr__pick' }, children);
 }
@@ -222,6 +236,7 @@ return baseclass.extend({
     matchTitle: matchTitle,
     modeTitle: modeTitle,
     display: display,
+    syncReason: syncReason,
     errorText: errorText,
     syncErrorText: syncErrorText,
     noteApply: noteApply,

@@ -5,7 +5,7 @@
 import { access, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { get_users, get_groups, get_cgroups, load_profile } from '/etc/meowx/ucode/include.uc';
-import { MAX_RULES, make_rule, stored_rule, rule_id, rule_text, wire_rule, upsert, group_context, resolve, load_brief, sync_scope, is_synced, mark_synced, forget_synced } from '/etc/meowx/ucode/local_rules.uc';
+import { MAX_RULES, make_rule, stored_rule, rule_id, rule_text, wire_rule, upsert, group_context, resolve, load_brief, sync_availability, is_synced, mark_synced, forget_synced } from '/etc/meowx/ucode/local_rules.uc';
 
 // 拼进 shell 命令行的参数一律经它：整个值包进单引号，值里的单引号换成 '\''（popen 走 /bin/sh -c）
 function shell_quote(value) {
@@ -356,24 +356,16 @@ function local_rules_subscription(uci) {
 	};
 }
 
-// 同步状态认「还是不是那份订阅」用的 scope：登录了、在用的是这台主控的订阅、订阅带订阅键才有；否则 null（界面不标已同步 / 未同步）
-function local_rules_scope(sub) {
-	if (sub == null || sub.key == '') {
-		return null;
+// 能不能同步到主控（外壳这边便宜就能判断的：没登录、在用的不是订阅、不是这台主控的订阅、订阅没带订阅标识）：
+// { ok: true, scope } 或 { ok: false, reason }。scope（主控主机|订阅键）也是同步状态认「还是不是那份订阅」用的
+function local_rules_availability(sub) {
+	let panel = null;
+	try {
+		panel = json(readfile('/etc/meowx/panel.json') ?? 'null');
+	} catch (e) {
+		panel = null;
 	}
-	const panel = json(readfile('/etc/meowx/panel.json') ?? 'null');
-	const host = url_parts(panel?.base)?.host;
-	if (!host || !panel?.token) {
-		return null;
-	}
-	const mine = [ host, url_parts(panel?.sub_base)?.host ];
-	for (let u in sub.urls) {
-		const h = url_parts(u)?.host;
-		if (h && index(mine, h) >= 0) {
-			return sync_scope(host, sub.key);
-		}
-	}
-	return null;
+	return sync_availability(panel, sub, (u) => url_parts(u)?.host);
 }
 
 function local_rules_sync_load() {
@@ -396,7 +388,8 @@ function local_rules_state(uci, extra) {
 	const rules = local_rules_read(uci);
 	const ctx = local_rules_context();
 	const sub = local_rules_subscription(uci);
-	const scope = local_rules_scope(sub);
+	const avail = local_rules_availability(sub);
+	const scope = avail.ok ? avail.scope : null;
 	const sync = local_rules_sync_load();
 	let unsynced = 0;
 	const out = map(rules, (rule) => {
@@ -426,18 +419,26 @@ function local_rules_state(uci, extra) {
 		mode: mode,
 		running: running,
 		core_only: uci.get('meowx', 'config', 'core_only') == '1',
-		// 不是订阅（本地文件 / 没选配置）不能同步；别的原因（没登录、不是这台主控的订阅、没有订阅键、内核太旧）由内核回
-		sync: { subscription: sub != null, name: sub?.name ?? '', tracked: scope != null, unsynced: unsynced }
+		// available = 能点「同步到主控…」；不能时 reason = not_logged_in / no_subscription / other_panel / no_sub_key（界面换成一句话），
+		// 这时每条规则的 synced 是 null（不标已同步 / 未同步）。登录过期、主控或内核太旧这些这里判断不了，点开同步后由内核说
+		sync: { available: avail.ok, reason: avail.reason, name: sub?.name ?? '', unsynced: unsynced }
 	}, extra);
 }
 
-// 规则改了：服务在跑就重载一次（同保存别的页面：重新生成运行配置、测试通过才换上）。没在跑的下次启动生效
+// 规则改了：服务在跑就热重载（init 的 hot_reload：重新生成运行配置，让正在跑的内核不重启地换上，已有连接不断）。
+// 没在跑的下次启动生效（applied = null）。没换上时 applied = false，运行中的配置原样不动，规则仍然存着；
+// apply_code = 1 新配置没生成出来 / 2 内核没收 / 3 连不上内核的外部控制接口，apply_error 是原因（2 时是内核的原文）
 function local_rules_apply() {
 	if (!service_running()) {
 		return { applied: null };
 	}
-	const rc = system('/etc/init.d/meowx reload >/dev/null 2>&1');
-	return rc == 0 ? { applied: true } : { applied: false, apply_error: read_last_error().error };
+	const process = popen('/etc/init.d/meowx hot_reload 2>/dev/null');
+	if (!process) {
+		return { applied: false, apply_code: 1, apply_error: 'cannot run /etc/init.d/meowx' };
+	}
+	const output = trim(process.read('all'));
+	const rc = process.close();
+	return rc == 0 ? { applied: true } : { applied: false, apply_code: rc, apply_error: substr(output, 0, 600) };
 }
 
 // 同步到主控：请求 JSON 写临时文件、重定向到内核子命令的标准输入（规则里的域名 / 组名不上命令行）。
@@ -1079,7 +1080,7 @@ const methods = {
 	// 本地规则：action = list / set / remove / preview / sync / remove_remote，参数在 data 里。
 	//   list           整份状态（local_rules_state）
 	//   set            data = { input, match, action, group, replacing?, front? }：输入在这里规范化（去协议头 / 路径 / 端口…），
-	//                  同一个（匹配方式, 值）原地改去向，新的放最前（front = 连接页点的：已有的也挪到最前）；存完服务在跑就重载。
+	//                  同一个（匹配方式, 值）原地改去向，新的放最前（front = 连接页点的：已有的也挪到最前）；存完服务在跑就热重载。
 	//                  error = invalid（格式不对）/ limit（满 1000 条）
 	//   remove         data = { id }：删掉；回 removed（那条规则）与 was_synced（删之前是不是已同步：界面据此问「也从主控删掉吗」）
 	//   preview / sync data = { on_missing: skip | main }：把本机全部规则交给 meowx-core panel local-rules，回主控的应答；
@@ -1123,7 +1124,8 @@ const methods = {
 				if (removed == null) {
 					return local_rules_state(uci, { applied: null });
 				}
-				const was_synced = is_synced(local_rules_sync_load(), removed, local_rules_scope(local_rules_subscription(uci)));
+				const avail = local_rules_availability(local_rules_subscription(uci));
+				const was_synced = avail.ok && is_synced(local_rules_sync_load(), removed, avail.scope);
 				local_rules_write(uci, filter(rules, (r) => rule_id(r) != data.id));
 				local_rules_sync_save(forget_synced(local_rules_sync_load(), data.id));
 				return local_rules_state(uci, local_rules_merge({ removed: wire_rule(removed), was_synced: was_synced }, local_rules_apply()));
@@ -1131,9 +1133,11 @@ const methods = {
 			if (index([ 'preview', 'sync', 'remove_remote' ], action) < 0) {
 				return { success: false, error: 'invalid action' };
 			}
+			// 外壳这边就能判断不能同步的，不去问内核
 			const sub = local_rules_subscription(uci);
-			if (sub == null) {
-				return { success: false, error: 'no_subscription' };
+			const avail = local_rules_availability(sub);
+			if (!avail.ok) {
+				return { success: false, error: avail.reason };
 			}
 			if (action == 'remove_remote') {
 				const target = stored_rule({ match: data.match, value: data.value, action: 'direct' });
@@ -1149,10 +1153,7 @@ const methods = {
 				on_missing: data.on_missing == 'main' ? 'main' : 'skip'
 			}, sub);
 			if (action == 'sync' && res.success === true) {
-				const scope = local_rules_scope(sub);
-				if (scope != null) {
-					local_rules_sync_save(mark_synced(local_rules_sync_load(), res.synced, rules, scope));
-				}
+				local_rules_sync_save(mark_synced(local_rules_sync_load(), res.synced, rules, avail.scope));
 			}
 			return res;
 		}

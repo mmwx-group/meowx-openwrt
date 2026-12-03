@@ -1865,8 +1865,8 @@ msgstr "Сейчас не используется ни одна подписк�
 msgid "The core is too old; update it before syncing."
 msgstr "Ядро слишком старое: обновите его, чтобы синхронизировать"
 
-msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
-msgstr "Правило сохранено, но перезагрузка не удалась, рабочая конфигурация не изменена: %s"
+msgid "The rule is saved, but the core did not load it and the running config is unchanged: %s"
+msgstr "Правило сохранено, но ядро его не приняло, рабочая конфигурация не изменена: %s"
 
 msgid "This IP goes"
 msgstr "Этот IP идёт"
@@ -1892,11 +1892,11 @@ msgstr "Локального правила пока нет, действуют 
 msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
 msgstr "Сейчас режим «%s», локальные правила не действуют (только в режиме правил)."
 
-msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
-msgstr "Действует только в режиме правил и имеет приоритет над правилами подписки. При сохранении ядро перезагружается, текущие соединения разрываются."
+msgid "Only works in rule mode and takes priority over subscription rules; it applies to new connections from now on."
+msgstr "Действует только в режиме правил и имеет приоритет над правилами подписки; применяется к новым соединениям."
 
-msgid "Saving and reloading the core…"
-msgstr "Сохранение и перезагрузка ядра…"
+msgid "Saving and applying…"
+msgstr "Сохранение и применение…"
 
 msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
 msgstr "«%s» уже синхронизировано с панелью. Удалить и с панели?"
@@ -2003,8 +2003,8 @@ msgstr "Добавлено (%d)"
 msgid "None added yet"
 msgstr "Пока ничего не добавлено"
 
-msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
-msgstr "Действуют только в режиме правил, перед правилами подписки и правилами из «Настройки mixin»; проверяются сверху вниз, новые — первыми. «Прокси» может следовать основной группе прокси подписки или использовать выбранную группу; правило с группой, которой нет в текущей подписке, пока не действует. При сохранении ядро перезагружается, текущие соединения разрываются. Правило можно задать и прямо из соединения на вкладке «Соединения»."
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Takes effect as soon as it is saved; connections that are already open are not affected. You can also set a rule straight from a connection on the Connections tab."
+msgstr "Действуют только в режиме правил, перед правилами подписки и правилами из «Настройки mixin»; проверяются сверху вниз, новые — первыми. «Прокси» может следовать основной группе прокси подписки или использовать выбранную группу; правило с группой, которой нет в текущей подписке, пока не действует. Применяется сразу после сохранения; уже открытые соединения не затрагиваются. Правило можно задать и прямо из соединения на вкладке «Соединения»."
 
 msgid "The rules are written into this template only: every subscription that uses it carries them"
 msgstr "Правила записываются только в этот шаблон: они попадут во все подписки, которые его используют"
@@ -2119,3 +2119,15 @@ msgstr "Изменить"
 
 msgid "Close"
 msgstr "Закрыть"
+
+msgid "Sign in to the panel to sync"
+msgstr "Войдите в панель, чтобы синхронизировать"
+
+msgid "The subscription in use does not belong to the panel you are signed in to"
+msgstr "Используемая подписка не принадлежит панели, в которую выполнен вход"
+
+msgid "This subscription carries no subscription ID: refresh it once and try again; if it still has none, the panel is too old"
+msgstr "У подписки нет идентификатора: обновите её и повторите; если его по-прежнему нет, панель слишком старая"
+
+msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
+msgstr "Правило сохранено, но ядро недоступно (нет внешнего контроллера); оно начнёт действовать после перезагрузки службы."

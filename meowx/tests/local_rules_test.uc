@@ -6,7 +6,7 @@
 
 'use strict';
 
-import { MAX_RULES, parse_target, make_rule, stored_rule, rule_id, signature, rule_text, wire_rule, upsert, group_context, resolve, rule_line, rule_lines, mixin_context, compose, sync_scope, is_synced, mark_synced, forget_synced } from '/etc/meowx/ucode/local_rules.uc';
+import { MAX_RULES, parse_target, make_rule, stored_rule, rule_id, signature, rule_text, wire_rule, upsert, group_context, resolve, rule_line, rule_lines, mixin_context, compose, sync_scope, is_synced, mark_synced, forget_synced, sync_availability, reload_result } from '/etc/meowx/ucode/local_rules.uc';
 
 let passed = 0, failed = 0;
 
@@ -183,6 +183,36 @@ eq('同一份订阅再同步：在原来的上面加', length(keys(st.entries)),
 eq('换订阅后同步：先清空旧的', mark_synced(st, [ { match: 'suffix', value: 'googlevideo.com' } ], mine, 'panel.example|pkg:28'), { scope: 'panel.example|pkg:28', entries: { 'suffix:googlevideo.com': 'proxy|' } });
 eq('删掉一条：不再记', sort(keys(forget_synced(st, 'suffix:openai.com').entries)), [ 'domain:api.example.cn', 'suffix:googlevideo.com' ]);
 eq('状态文件坏了当空的', [ is_synced('x', mine[0], scope), mark_synced({ scope: 3 }, [], mine, scope) ], [ false, { scope: scope, entries: {} } ]);
+
+// ---------- 能不能同步到主控（同客户端 LocalRulesSyncStore.availability） ----------
+const host_of = (u) => {
+	const m = match(u ?? '', /^[a-z]+:\/\/([^\/:?#]+)/);
+	return m ? lc(m[1]) : null;
+};
+const panel = { base: 'https://Panel.Example', token: 't', sub_base: 'https://sub.example' };
+const my_sub = { key: 'pkg:27', urls: [ 'https://sub.example/x/abc', 'https://sub.example' ] };
+eq('能同步：订阅挂在主控的订阅域名上', sync_availability(panel, my_sub, host_of), { ok: true, scope: 'panel.example|pkg:27' });
+eq('能同步：订阅挂在主控域名上', sync_availability(panel, { key: 'file:a.yaml', urls: [ 'https://panel.example/api/clash/subscribe?token=x' ] }, host_of), { ok: true, scope: 'panel.example|file:a.yaml' });
+eq('能同步：只有实时通道地址对得上', sync_availability(panel, { key: 'pkg:1', urls: [ 'https://cdn.other/x/abc', 'wss://panel.example/rt' ] }, host_of), { ok: true, scope: 'panel.example|pkg:1' });
+eq('没登录', sync_availability(null, my_sub, host_of), { ok: false, reason: 'not_logged_in' });
+eq('登录状态文件缺 token 当没登录', sync_availability({ base: 'https://panel.example' }, my_sub, host_of), { ok: false, reason: 'not_logged_in' });
+eq('登录状态文件坏了当没登录', sync_availability('x', my_sub, host_of), { ok: false, reason: 'not_logged_in' });
+eq('没登录优先于「不是订阅」', sync_availability(null, null, host_of), { ok: false, reason: 'not_logged_in' });
+eq('在用的不是订阅（本地文件 / 没选）', sync_availability(panel, null, host_of), { ok: false, reason: 'no_subscription' });
+eq('别家机场的订阅（没有订阅键）', sync_availability(panel, { key: '', urls: [ 'https://airport.example/sub?token=x' ] }, host_of), { ok: false, reason: 'other_panel' });
+eq('别的主控的订阅（订阅键会撞号，按地址认）', sync_availability(panel, { key: 'pkg:27', urls: [ 'https://sub.another.example/x/abc' ] }, host_of), { ok: false, reason: 'other_panel' });
+eq('这台主控的订阅但没带订阅标识（旧主控 / 还没刷新）', sync_availability(panel, { key: '', urls: [ 'https://sub.example/x/abc' ] }, host_of), { ok: false, reason: 'no_sub_key' });
+eq('老的登录状态没有订阅域名：只认主控域名', sync_availability({ base: 'https://panel.example', token: 't' }, my_sub, host_of), { ok: false, reason: 'other_panel' });
+
+// ---------- 热重载：内核对 PUT /configs 的应答 ----------
+eq('204 = 换上了', reload_result('204', ''), { ok: true });
+eq('200 也算', reload_result(200, '{}'), { ok: true });
+eq('400 = 没收，原因是内核的原文', reload_result('400', '{"message":"proxy group[0]: `🚀 X` not found"}'), { ok: false, unreachable: false, error: 'proxy group[0]: `🚀 X` not found' });
+eq('不是 JSON 的出错正文原样给', reload_result('400', "path is not a absolute path\n"), { ok: false, unreachable: false, error: 'path is not a absolute path' });
+eq('没有正文给状态码', reload_result('401', ''), { ok: false, unreachable: false, error: 'HTTP 401' });
+eq('JSON 里没有 message 给正文', reload_result('500', '{"error":"x"}'), { ok: false, unreachable: false, error: '{"error":"x"}' });
+eq('连不上（curl 报 000）', reload_result('000', '').unreachable, true);
+eq('连不上（什么都没拿到）', [ reload_result('', '').ok, reload_result(null, null).unreachable ], [ false, true ]);
 
 printf('%d passed, %d failed\n', passed, failed);
 exit(failed > 0 ? 1 : 0);

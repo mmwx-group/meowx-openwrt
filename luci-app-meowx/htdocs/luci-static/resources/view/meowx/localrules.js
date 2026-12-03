@@ -6,7 +6,7 @@
 
 // 「本地规则」页（规格 miaomiaowuC/Design/local-rules.md §2 / §3，同客户端「本地规则」）：
 //   列表：N 条 · 规则模式下生效、未同步条数、「同步到主控…」；每行规则、去向（不生效的标原因）、已同步 / 未同步；可编辑、删除、手动添加
-//         （动作选「代理」时多一项「代理组」）。保存后内核重载一次。
+//         （动作选「代理」时多一项「代理组」）。保存后正在跑的内核热重载（不重启、已有连接不断）。
 //   同步：只上传、先预览再确认。预览显示写到哪里（当前订阅；管理员且订阅关联了模板时还有模板；只写模板时订阅那一行是「不写」）、
 //         新增 / 更新 / 跳过几条、每条规则在主控那边落成什么；指定的组主控那份里没有时选「跳过 / 改走主代理组」（改了重新预览）。
 //         请求由路由器交给 meowx-core panel local-rules（内核太旧、没登录、不是这台主控的订阅等原因用内核回的原文）。
@@ -179,7 +179,7 @@ function renderPage() {
                     draw();
                 }
             }, _('Cancel')),
-            ed.busy ? E('span', { class: 'mx-lr__hint' }, _('Saving and reloading the core…')) : ''
+            ed.busy ? E('span', { class: 'mx-lr__hint' }, _('Saving and applying…')) : ''
         ]));
         const card = E('div', { class: 'mx-account mx-lr__editor' }, children);
         if (!ed.focused) {
@@ -200,11 +200,11 @@ function renderPage() {
         const d = state.data;
         const n = rules().length;
         const s = d.sync ?? {};
-        // 没登录 / 不是这台主控的订阅时路由器不记同步状态（tracked = false）：都算未同步
-        const pending = s.tracked ? (+s.unsynced || 0) : n;
+        // 不能同步（没登录、在用的不是这台主控的订阅…）：按钮灰掉、写原因，不写「N 条未同步」
+        const pending = s.available ? (+s.unsynced || 0) : 0;
         let sub;
-        if (!s.subscription) {
-            sub = _('No subscription is in use');
+        if (!s.available) {
+            sub = localrules.syncReason(s.reason) ?? _('No subscription is in use');
         } else if (pending == 0) {
             sub = _('All synced to "%s"').format(s.name || '—');
         } else {
@@ -219,12 +219,12 @@ function renderPage() {
                 E('div', {}, [
                     E('div', { class: 'mx-subcard__label' }, _('Local Rules')),
                     E('div', { class: 'mx-nodes__count' }, _('%d rules · effective in rule mode').format(n)),
-                    E('div', { class: 'mx-lr__syncsub' + (s.subscription && pending > 0 ? ' is-pending' : '') }, sub)
+                    E('div', { class: 'mx-lr__syncsub' + (pending > 0 ? ' is-pending' : '') }, sub)
                 ]),
                 E('div', { class: 'mx-nodes__actions' }, [
                     E('button', {
                         type: 'button', class: 'cbi-button cbi-button-action',
-                        disabled: !s.subscription || n == 0 || state.busy || state.editing?.busy ? '' : null,
+                        disabled: !s.available || n == 0 || state.busy || state.editing?.busy ? '' : null,
                         click: openSync
                     }, _('Sync to the panel…'))
                 ])
@@ -258,7 +258,7 @@ function renderPage() {
             E('div', { class: 'mx-nodes__head' }, [
                 E('div', { class: 'mx-subcard__label' }, _('Added (%d)').format(n)),
                 E('div', { class: 'mx-nodes__actions' }, [
-                    state.busy ? E('span', { class: 'mx-lr__hint' }, [E('span', { class: 'spinning' }, _('Saving and reloading the core…'))]) : '',
+                    state.busy ? E('span', { class: 'mx-lr__hint' }, [E('span', { class: 'spinning' }, _('Saving and applying…'))]) : '',
                     E('button', {
                         type: 'button', class: 'cbi-button cbi-button-add', disabled: state.editing || state.busy ? '' : null,
                         click: () => edit(null)
@@ -269,7 +269,7 @@ function renderPage() {
         children.push(n == 0
             ? E('div', { class: 'mx-po0__empty mx-lr__empty' }, _('None added yet'))
             : E('div', { class: 'mx-po0__list mx-lr__list' }, rules().map(drawRow)));
-        children.push(E('div', { class: 'mx-po0__note' }, _('Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. "Proxy" can follow the subscription\'s main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab.')));
+        children.push(E('div', { class: 'mx-po0__note' }, _('Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. "Proxy" can follow the subscription\'s main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Takes effect as soon as it is saved; connections that are already open are not affected. You can also set a rule straight from a connection on the Connections tab.')));
         return E('div', { class: 'mx-account mx-lr__listcard' }, children);
     };
 

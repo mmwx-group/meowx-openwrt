@@ -2529,8 +2529,8 @@ msgstr "目前沒有在用的訂閱"
 msgid "The core is too old; update it before syncing."
 msgstr "核心版本太舊，更新後才能同步"
 
-msgid "The rule is saved, but reloading failed and the running config is unchanged: %s"
-msgstr "規則已儲存，但重載沒成功，執行中的設定保持不動：%s"
+msgid "The rule is saved, but the core did not load it and the running config is unchanged: %s"
+msgstr "規則已儲存，但核心沒有收下，執行中的設定保持不動：%s"
 
 msgid "This IP goes"
 msgstr "這個 IP 走"
@@ -2556,11 +2556,11 @@ msgstr "還沒有本機規則，按訂閱規則分流"
 msgid "The outbound mode is %s, so local rules do not apply (they only work in rule mode)."
 msgstr "目前是%s模式，本機規則不生效（只在規則模式下生效）。"
 
-msgid "Only works in rule mode and takes priority over subscription rules. Saving reloads the core once, so existing connections are dropped."
-msgstr "只在規則模式下生效，優先於訂閱規則；儲存後核心重載一次，已有的連線會中斷。"
+msgid "Only works in rule mode and takes priority over subscription rules; it applies to new connections from now on."
+msgstr "只在規則模式下生效，優先於訂閱規則；之後的新連線起生效。"
 
-msgid "Saving and reloading the core…"
-msgstr "正在儲存並重載核心…"
+msgid "Saving and applying…"
+msgstr "正在儲存並套用…"
 
 msgid "\"%s\" is already synced to the panel. Remove it from the panel too?"
 msgstr "「%s」已經同步到主控，也從主控刪掉嗎？"
@@ -2667,8 +2667,8 @@ msgstr "已新增（%d）"
 msgid "None added yet"
 msgstr "尚未新增"
 
-msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Saving reloads the core once, so existing connections are dropped. You can also set a rule straight from a connection on the Connections tab."
-msgstr "只在規則模式下生效，排在訂閱規則與「混入設定」的規則之前；從上往下比對，新加的在最前。「代理」可以跟隨訂閱的主代理組，也可以指定一個代理組；指定的組不在目前訂閱裡時這條暫不生效。儲存後核心重載一次，已有的連線會中斷。也可以在「連線」頁籤裡給一條連線直接設定。"
+msgid "Only works in rule mode, ahead of the subscription rules and the rules under Mixin Config; matched from top to bottom, newest first. \"Proxy\" can follow the subscription's main proxy group or use a group you pick; a rule whose group is not in the current subscription is inactive for now. Takes effect as soon as it is saved; connections that are already open are not affected. You can also set a rule straight from a connection on the Connections tab."
+msgstr "只在規則模式下生效，排在訂閱規則與「混入設定」的規則之前；從上往下比對，新加的在最前。「代理」可以跟隨訂閱的主代理組，也可以指定一個代理組；指定的組不在目前訂閱裡時這條暫不生效。儲存後立即生效，已建立的連線不受影響。也可以在「連線」頁籤裡給一條連線直接設定。"
 
 msgid "The rules are written into this template only: every subscription that uses it carries them"
 msgstr "規則只寫進這個範本：用它的訂閱都會帶上這些規則"
@@ -2783,3 +2783,15 @@ msgstr "編輯"
 
 msgid "Close"
 msgstr "關閉"
+
+msgid "Sign in to the panel to sync"
+msgstr "登入主控後才能同步"
+
+msgid "The subscription in use does not belong to the panel you are signed in to"
+msgstr "目前在用的不是登入的這台主控的訂閱"
+
+msgid "This subscription carries no subscription ID: refresh it once and try again; if it still has none, the panel is too old"
+msgstr "這份訂閱沒有帶訂閱標識：重新整理一次訂閱再試；仍然沒有說明主控版本太舊"
+
+msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
+msgstr "規則已儲存，但連不上核心的外部控制介面、沒能換上；重載服務後生效。"
