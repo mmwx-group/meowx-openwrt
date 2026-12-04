@@ -72,6 +72,8 @@ define Package/meowx/install
 
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
 	$(INSTALL_BIN) $(CURDIR)/files/hotplug-iface $(1)/etc/hotplug.d/iface/90-meowx-panel
+	$(INSTALL_DIR) $(1)/etc/hotplug.d/net
+	$(INSTALL_BIN) $(CURDIR)/files/hotplug-net $(1)/etc/hotplug.d/net/90-meowx-tun
 
 	$(INSTALL_DIR) $(1)/lib/upgrade/keep.d
 	$(INSTALL_DATA) $(CURDIR)/files/meowx.upgrade $(1)/lib/upgrade/keep.d/meowx

@@ -1,0 +1,7 @@
+#!/bin/sh
+# 核心崩溃后被 procd 拉起会重建 TUN 网卡，内核把旧网卡上的路由一并删掉：网卡重新出现时补回来（见 meowx.init 的 restore_tun_route）
+[ "$ACTION" = "add" ] || exit 0
+[ -n "$INTERFACE" ] || exit 0
+/etc/init.d/meowx running || exit 0
+# 要等网卡 UP，放到后台，别卡住后面的 hotplug
+(/etc/init.d/meowx restore_tun_route "$INTERFACE" > /dev/null 2>&1) &
