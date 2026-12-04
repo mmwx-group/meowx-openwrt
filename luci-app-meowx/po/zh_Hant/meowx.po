@@ -2886,11 +2886,7 @@ msgstr "沒能恢復跟隨主控：%s"
 msgid "%s is unavailable"
 msgstr "%s 不可用"
 
-msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
-msgstr "它已被移出入口組。這台路由器已回到跟隨主控，現在走%s。"
 
-msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
-msgstr "主控判定它不通。這台路由器已回到跟隨主控，現在走%s。它恢復後不會自動再固定回去。"
 
 msgid "Got it"
 msgstr "知道了"
@@ -2906,3 +2902,12 @@ msgstr "入口上線、卸載或故障時主控會切換，這台路由器跟著
 
 msgid "Follow the panel again"
 msgstr "恢復跟隨主控"
+
+msgid "It was removed from the entry group (%s). This router is back to following the panel and now uses %s."
+msgstr "它已被移出入口組（%s）。這台路由器已回到跟隨主控，現在走%s。"
+
+msgid "The panel marked it unavailable (%s). This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr "主控判定它不通（%s）。這台路由器已回到跟隨主控，現在走%s。它恢復後不會自動再固定回去。"
+
+msgid "The forwarding chain was deleted (%s). This router is back to following the panel."
+msgstr "這條轉發鏈已被刪除（%s），這台路由器已回到跟隨主控。"

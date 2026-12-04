@@ -53,6 +53,13 @@ const callMeowXAPI = rpc.declare({
     expect: { '': {} }
 });
 
+const callMeowXEntryPinNotice = rpc.declare({
+    object: 'luci.meowx',
+    method: 'entry_pin_notice',
+    params: ['action', 'panel', 'chain_id'],
+    expect: { notices: [] }
+});
+
 const callMeowXGetIdentifiers = rpc.declare({
     object: 'luci.meowx',
     method: 'get_identifiers',
@@ -285,35 +292,19 @@ function reportTime(ts) {
 }
 
 // ---------- 管理员自选转发链入口（规格 miaomiaowuC/Design/entry-pick.md） ----------
-// 首页「主控指定入口」卡 30 秒整张重画一次：每条链的展开、测延迟结果、正在进行的操作、回退提示记在这里
+// 首页「主控指定入口」卡 30 秒整张重画一次：每条链的展开、测延迟结果、正在进行的操作记在这里
 // （键「主控|chainId」），重画后照旧
 const entryUI = new Map();
-// 这个浏览器上次看到的本机固定（键同上 → { ip, label }）：下次打开时固定没了、又不是在这里恢复的，
-// 就按候选的现状判断是不是被自动回退了（内核没有给 OpenWrt 的通知回调，回退本身记在内核日志里）
-const ENTRY_PINS_KEY = 'meowx.entryPins';
+// 固定的入口自动回退的提示：内核经 hook 交给 realtime_cli.uc 写进状态文件，entryOverrides() 顺带取（rpcd entry_pin_notice）
+let entryNotices = [];
 
 function entryUIState(key) {
     let st = entryUI.get(key);
     if (!st) {
-        st = { open: false, probed: false, probing: false, busy: '', probe: null, error: '', notice: null, unpinned: false };
+        st = { open: false, probed: false, probing: false, busy: '', probe: null, error: '' };
         entryUI.set(key, st);
     }
     return st;
-}
-
-function loadSeenPins() {
-    try {
-        const v = JSON.parse(localStorage.getItem(ENTRY_PINS_KEY) ?? '{}');
-        return v && typeof v == 'object' && !Array.isArray(v) ? v : {};
-    } catch (e) {
-        return {};
-    }
-}
-
-function saveSeenPins(v) {
-    try {
-        localStorage.setItem(ENTRY_PINS_KEY, JSON.stringify(v));
-    } catch (e) { }
 }
 
 // 入口组策略原文 → 显示文字；认不得的原样
@@ -1188,7 +1179,11 @@ return baseclass.extend({
     // 主控指定入口（规格 miaomiaowuC/Design/entry-realtime.md §6 / §7）：内核入口覆盖表里生效中的那些条目。
     // 内核回 { entries: […] }（直接给数组也认）。内核没在跑（回 {}）、老内核没有这个路由（回 { message }）、rpc 出错都当成一条没有，不报错
     entryOverrides: function () {
-        return L.resolveDefault(this.api('GET', '/meowx/entries'), {}).then(function (res) {
+        return Promise.all([
+            L.resolveDefault(this.api('GET', '/meowx/entries'), {}),
+            L.resolveDefault(callMeowXEntryPinNotice('list'), [])
+        ]).then(function ([res, notices]) {
+            entryNotices = Array.isArray(notices) ? notices.filter((n) => n && +n.chainId > 0 && typeof n.ip == 'string') : [];
             const list = Array.isArray(res) ? res : res?.entries;
             return (Array.isArray(list) ? list : []).filter(function (e) {
                 return e?.active && e.server && Array.isArray(e.ips) && e.ips.length > 0;
@@ -1224,17 +1219,23 @@ return baseclass.extend({
     // entries 是 entryOverrides() 的结果；一条都没有时回 null，整张卡不画。
     // update(refetch)：卡片里的操作要重画时调——带 true 先重新问内核，否则用手上的数据原地重画
     renderEntryCard: function (entries, update) {
-        if (!entries?.length) {
+        entries = entries ?? [];
+        if (!entries.length && !entryNotices.length) {
             return null;
         }
         // 「、」/「, 」随语言：整句带占位符才翻得上（LuCI 查翻译前会去掉首尾空格）
         const join = (items) => items.reduce((a, b) => _('%s, %s').format(a, b));
         const grouped = entryChains(entries);
         const chains = grouped.chains, plain = grouped.plain;
-        this.noteEntryPins(chains);
+        update = update ?? (() => { });
+        // 记录已经不在的链（被删了）的回退提示单独一行
+        const orphans = entryNotices.filter((n) => !chains.some((c) => c.key == `${n.panel ?? ''}|${+n.chainId}`));
         return E('div', { class: 'mx-account mx-entries' }, [
             E('div', { class: 'mx-account__head' }, E('span', { class: 'mx-subcard__label' }, _('Panel-Assigned Entry'))),
-            E('div', { class: 'mx-entries__list' }, chains.map((c) => this.renderEntryChain(c, update ?? (() => { }))).concat(plain.map(function (e) {
+            E('div', { class: 'mx-entries__list' }, orphans.map((n) => E('div', { class: 'mx-entries__row mx-epick' }, [
+                E('div', { class: 'mx-entries__nodes' }, n.group || _('Chain %d').format(+n.chainId)),
+                this.renderEntryNotice(n, [], update)
+            ])).concat(chains.map((c) => this.renderEntryChain(c, update))).concat(plain.map(function (e) {
                 const nodes = (Array.isArray(e.nodes) ? e.nodes : []).filter((n) => typeof n == 'string' && n != '');
                 const names = e.names && typeof e.names == 'object' ? e.names : {};
                 const via = e.ips.map(function (ip) {
@@ -1251,47 +1252,45 @@ return baseclass.extend({
         ]);
     },
 
-    // 对照这个浏览器上次看到的固定：固定没了、不是在这里点的「恢复跟随主控」，且那个入口现在异常 / 不在候选里了
-    // = 内核自动回退了（entry-pick.md §2），在那条链上挂一条提示。入口还健康地在候选里 = 别处恢复的，不提示。
-    // 提示也记在 localStorage 里（{ notice }），点「知道了」/ 再固定才消：发现回退的可能是 30 秒一轮的后台刷新，页面随后被关掉也不丢。
-    // 这次回包里没有的链不动（内核没在跑、退出登录时都是空表，别当成回退）
-    noteEntryPins: function (chains) {
-        const seen = loadSeenPins();
-        let dirty = false;
-        for (const c of chains) {
-            const st = entryUIState(c.key);
-            const prev = seen[c.key];
-            if (c.pinned) {
-                const label = entryLabel(c, c.pinned.ip);
-                if (prev?.ip != c.pinned.ip || prev?.label != label) {
-                    seen[c.key] = { ip: c.pinned.ip, label: label };
-                    dirty = true;
-                }
-            } else if (typeof prev?.ip == 'string') {
-                const x = c.candidates.find((y) => y.ip == prev.ip);
-                if (!st.unpinned && (!x || x.healthy !== true)) {
-                    seen[c.key] = { notice: { label: typeof prev.label == 'string' && prev.label ? prev.label : prev.ip, cause: x ? 'unhealthy' : 'removed' } };
-                } else {
-                    delete seen[c.key];
-                }
-                dirty = true;
-            }
-            st.unpinned = false;
-            st.notice = seen[c.key]?.notice ?? null;
+    // 收掉一条链的回退提示（「知道了」「换一个入口」、再固定 / 恢复这条链时）：先从手上的列表去掉，再让路由器删
+    dismissEntryNotice: function (panel, chainId) {
+        const before = entryNotices.length;
+        entryNotices = entryNotices.filter((n) => !(n.panel == panel && +n.chainId == chainId));
+        if (entryNotices.length == before) {
+            return Promise.resolve();
         }
-        if (dirty) {
-            saveSeenPins(seen);
-        }
+        return L.resolveDefault(callMeowXEntryPinNotice('dismiss', panel, chainId), []);
     },
 
-    // 收掉一条链的回退提示（「知道了」「换一个入口」、再固定 / 恢复时）
-    dismissEntryNotice: function (key) {
-        entryUIState(key).notice = null;
-        const seen = loadSeenPins();
-        if (seen[key]?.notice) {
-            delete seen[key];
-            saveSeenPins(seen);
-        }
+    // 一条回退提示：「X 不可用」+ 原因与时间 + 现在走哪个入口，按钮「知道了」「换一个入口」（没有这条链的选择列表时只有「知道了」）。
+    // following：链还在时用内核现在的在用入口，链没了用事件里带的
+    renderEntryNotice: function (n, following, update, reopen) {
+        const join = (items) => items.reduce((a, b) => _('%s, %s').format(a, b));
+        const label = typeof n.name == 'string' && n.name ? n.name : n.ip;
+        const now = following.length ? following : (Array.isArray(n.following) ? n.following : []);
+        const via = now.length ? join(now) : '—';
+        const when = +n.at > 0 ? reportTime(+n.at / 1000) : _('just now');
+        const text = n.reason == 'deleted'
+            ? _('The forwarding chain was deleted (%s). This router is back to following the panel.').format(when)
+            : n.reason == 'removed'
+                ? _('It was removed from the entry group (%s). This router is back to following the panel and now uses %s.').format(when, via)
+                : _('The panel marked it unavailable (%s). This router is back to following the panel and now uses %s. It will not be pinned again when it recovers.').format(when, via);
+        const close = () => this.dismissEntryNotice(n.panel, +n.chainId).then(() => update(false));
+        return E('div', { class: 'mx-epick__notice', role: 'status' }, [
+            E('div', { class: 'mx-epick__notice-title' }, _('%s is unavailable').format(label)),
+            E('div', {}, text),
+            E('div', { class: 'mx-epick__notice-actions' }, [
+                E('button', { type: 'button', class: 'cbi-button', click: close }, _('Got it')),
+                reopen ? E('button', {
+                    type: 'button',
+                    class: 'cbi-button',
+                    click: () => {
+                        this.dismissEntryNotice(n.panel, +n.chainId);
+                        reopen();
+                    }
+                }, _('Pick another entry')) : ''
+            ])
+        ]);
     },
 
     // 一条转发链：标题（入口组名，没有用节点名）+「管理员」、现在走哪个入口、「测延迟」「选择入口」；
@@ -1304,6 +1303,7 @@ return baseclass.extend({
         const following = c.ips.map(label);
         const title = c.group || (c.nodes.length ? join(c.nodes) : _('Chain %d').format(c.chainId));
         const disabled = !!st.busy || st.probing;
+        const notice = entryNotices.find((n) => n.panel == c.source && +n.chainId == c.chainId);
 
         const probe = () => {
             if (st.probing) {
@@ -1314,13 +1314,14 @@ return baseclass.extend({
             st.error = '';
             update(false);
             return this.entryProbe(c.source, c.chainId).then(function (list) {
-                const ms = {};
+                // 新内核顺带拉了主控最新的到出口延迟（exitMs），老内核没有这个字段时用记录里的
+                const got = {};
                 for (const r of list) {
                     if (r && typeof r.ip == 'string') {
-                        ms[r.ip] = r.ms != null && +r.ms >= 0 ? +r.ms : null;
+                        got[r.ip] = { ms: r.ms != null && +r.ms >= 0 ? +r.ms : null, exitMs: r.exitMs != null && +r.exitMs >= 0 ? +r.exitMs : null };
                     }
                 }
-                st.probe = ms;
+                st.probe = got;
             }).catch(function (err) {
                 st.error = _('Could not test latency: %s').format(err?.message ?? err);
             }).finally(function () {
@@ -1335,7 +1336,7 @@ return baseclass.extend({
             }
             st.busy = key;
             st.error = '';
-            this.dismissEntryNotice(c.key);
+            this.dismissEntryNotice(c.source, c.chainId);
             update(false);
             Promise.resolve().then(fn).catch(function (err) {
                 st.error = err?.message ?? String(err);
@@ -1350,10 +1351,8 @@ return baseclass.extend({
             }
         }));
         const unpin = () => act('follow', () => {
-            st.unpinned = true;
             return this.entryUnpin(c.source, c.chainId).then(function (res) {
                 if (res?.cleared == null) {
-                    st.unpinned = false;
                     throw new Error(_('Could not go back to following the panel: %s').format(res?.message || _('The core did not answer')));
                 }
             });
@@ -1371,9 +1370,10 @@ return baseclass.extend({
             if (x.healthy !== true) {
                 return [E('span', { class: 'mx-epick__ms is-slow' }, _('Entry unhealthy')), E('span', { class: 'mx-epick__split' }, _('The panel marks it unavailable'))];
             }
-            const exit = x.exitMs != null && +x.exitMs >= 0 ? +x.exitMs : null;
-            if (st.probe && x.ip in st.probe) {
-                const local = st.probe[x.ip];
+            const probed = st.probe?.[x.ip];
+            const exit = probed?.exitMs ?? (x.exitMs != null && +x.exitMs >= 0 ? +x.exitMs : null);
+            if (probed) {
+                const local = probed.ms;
                 if (local == null) {
                     return [E('span', { class: 'mx-epick__ms is-slow' }, _('Timeout')), E('span', { class: 'mx-epick__split' }, _('Router timed out'))];
                 }
@@ -1445,27 +1445,13 @@ return baseclass.extend({
                     E('button', { type: 'button', class: 'cbi-button', 'aria-expanded': st.open ? 'true' : 'false', click: toggle }, st.open ? _('Hide entries') : _('Choose entry'))
                 ])
             ]),
-            st.notice ? E('div', { class: 'mx-epick__notice', role: 'status' }, [
-                E('div', { class: 'mx-epick__notice-title' }, _('%s is unavailable').format(st.notice.label)),
-                E('div', {}, (st.notice.cause == 'removed'
-                    ? _('It was removed from the entry group. This router is back to following the panel and now uses %s.')
-                    : _('The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers.')).format(following.length ? join(following) : '—')),
-                E('div', { class: 'mx-epick__notice-actions' }, [
-                    E('button', { type: 'button', class: 'cbi-button', click: () => { this.dismissEntryNotice(c.key); update(false); } }, _('Got it')),
-                    E('button', {
-                        type: 'button',
-                        class: 'cbi-button',
-                        click: () => {
-                            this.dismissEntryNotice(c.key);
-                            st.open = true;
-                            update(false);
-                            if (!st.probed) {
-                                probe();
-                            }
-                        }
-                    }, _('Pick another entry'))
-                ])
-            ]) : '',
+            notice ? this.renderEntryNotice(notice, following, update, () => {
+                st.open = true;
+                update(false);
+                if (!st.probed) {
+                    probe();
+                }
+            }) : '',
             st.error ? E('div', { class: 'mx-account__error' }, st.error) : '',
             st.open ? E('div', { class: 'mx-epick__body' }, [
                 E('div', { class: 'mx-epick__list', role: 'radiogroup', 'aria-label': title }, list),

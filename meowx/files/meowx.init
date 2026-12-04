@@ -1398,8 +1398,19 @@ mesh_refresh() {
 	reload
 }
 
-# 内核收到主控的订阅变更时调（参数 = 订阅键，环境变量带主控与 rev）：放后台重拉，内核那边不等
+# 内核收到主控的订阅变更时调（参数 = 订阅键，环境变量带主控与 rev）：放后台重拉，内核那边不等。
+# 同一个 hook 也报管理员固定的入口自动回退（内核 2026-12 起）：参数是「entry_pin_released」与 JSON（环境变量
+# MEOWX_EVENT=entry_pin_released、MEOWX_EVENT_JSON），不是订阅键、别去刷新订阅——记一行插件日志、提示写进状态文件给首页卡片。
+# 老内核只发订阅变更，照旧
 subscription_changed() {
+	if [ "$1" = "entry_pin_released" ] || [ "$MEOWX_EVENT" = "entry_pin_released" ]; then
+		mkdir -p "$TEMP_DIR"
+		{
+			flock 8
+			ucode -S "$REALTIME_CLI" pin_released "$2" > /dev/null 2>&1
+		} 8> "$TEMP_DIR/entry-pin.lock"
+		return 0
+	fi
 	(ucode -S "$REALTIME_CLI" changed "$1" > /dev/null 2>&1 &)
 }
 

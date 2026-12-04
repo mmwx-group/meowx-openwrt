@@ -5,6 +5,7 @@
 import { access, mkdir, popen, readfile, rename, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { get_users, get_groups, get_cgroups, load_profile } from '/etc/meowx/ucode/include.uc';
+import { NOTICE_PATH, list_notices, remove_notice } from '/etc/meowx/ucode/entry_pin.uc';
 import { MAX_RULES, make_rule, stored_rule, rule_id, rule_text, wire_rule, upsert, group_context, resolve, load_brief, sync_availability, is_synced, mark_synced, forget_synced } from '/etc/meowx/ucode/local_rules.uc';
 
 // 拼进 shell 命令行的参数一律经它：整个值包进单引号，值里的单引号换成 '\''（popen 走 /bin/sh -c）
@@ -1156,6 +1157,31 @@ const methods = {
 				local_rules_sync_save(mark_synced(local_rules_sync_load(), res.synced, rules, avail.scope));
 			}
 			return res;
+		}
+	},
+	// 管理员固定的入口自动回退的提示（内核经 hook 交给 realtime_cli.uc pin_released 写进状态文件，规格 entry-pick.md §2）：
+	// list 回 { notices }；dismiss 收掉一条链的（「知道了」、再固定 / 恢复这条链时），回剩下的
+	entry_pin_notice: {
+		args: { action: 'action', panel: 'panel', chain_id: 0 },
+		call: function(req) {
+			let state = {};
+			try {
+				state = json(readfile(NOTICE_PATH) ?? '{}');
+			} catch (e) {
+				state = {};
+			}
+			if (req.args?.action == 'dismiss') {
+				const chain = +req.args?.chain_id;
+				const before = length(list_notices(state));
+				state = remove_notice(state, type(req.args?.panel) == 'string' ? req.args.panel : null, chain);
+				if (length(state.notices) != before) {
+					const tmp = NOTICE_PATH + '.tmp';
+					if (writefile(tmp, sprintf('%J', state)) != null) {
+						rename(tmp, NOTICE_PATH);
+					}
+				}
+			}
+			return { notices: list_notices(state) };
 		}
 	},
 	api: {

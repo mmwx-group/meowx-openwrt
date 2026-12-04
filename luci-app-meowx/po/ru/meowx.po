@@ -2222,11 +2222,7 @@ msgstr "Не удалось вернуться к следованию за па
 msgid "%s is unavailable"
 msgstr "%s недоступен"
 
-msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
-msgstr "Он удалён из группы входов. Маршрутизатор снова следует за панелью и сейчас использует %s."
 
-msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
-msgstr "Панель признала его недоступным. Маршрутизатор снова следует за панелью и сейчас использует %s. После восстановления он не будет закреплён автоматически."
 
 msgid "Got it"
 msgstr "Понятно"
@@ -2242,3 +2238,12 @@ msgstr "Когда входы появляются, удаляются или в
 
 msgid "Follow the panel again"
 msgstr "Снова следовать за панелью"
+
+msgid "It was removed from the entry group (%s). This router is back to following the panel and now uses %s."
+msgstr "Он удалён из группы входов (%s). Маршрутизатор снова следует за панелью и сейчас использует %s."
+
+msgid "The panel marked it unavailable (%s). This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr "Панель признала его недоступным (%s). Маршрутизатор снова следует за панелью и сейчас использует %s. После восстановления он не будет закреплён автоматически."
+
+msgid "The forwarding chain was deleted (%s). This router is back to following the panel."
+msgstr "Цепочка пересылки удалена (%s). Маршрутизатор снова следует за панелью."

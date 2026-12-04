@@ -2879,11 +2879,7 @@ msgstr ""
 msgid "%s is unavailable"
 msgstr ""
 
-msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
-msgstr ""
 
-msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
-msgstr ""
 
 msgid "Got it"
 msgstr ""
@@ -2898,4 +2894,13 @@ msgid "The panel switches entries when they go online, are removed or fail, and 
 msgstr ""
 
 msgid "Follow the panel again"
+msgstr ""
+
+msgid "It was removed from the entry group (%s). This router is back to following the panel and now uses %s."
+msgstr ""
+
+msgid "The panel marked it unavailable (%s). This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr ""
+
+msgid "The forwarding chain was deleted (%s). This router is back to following the panel."
 msgstr ""

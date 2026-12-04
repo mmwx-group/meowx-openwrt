@@ -8,25 +8,28 @@
 //   changed [键]   内核的订阅变更回调（环境变量 MEOWX_SUB_BASE / MEOWX_SUB_KEY / MEOWX_SUB_REV）：重拉这个主控来的、
 //                  键相符（键为空 = 这个主控来的全部）且 rev 与本地不同的订阅，推送触发的重拉带 mmwx-refresh: push；
 //                  在用的那份由 refresh_subscription 重载
-//   clear <主控>   退出登录：清掉这个主控推来的入口覆盖（DELETE /meowx/entries?source=）
+//   clear <主控>   退出登录：清掉这个主控推来的入口覆盖（DELETE /meowx/entries?source=）与这个主控的入口固定回退提示
+//   pin_released [JSON]  内核的入口固定回退回调（同一个 hook，参数是 entry_pin_released 与 JSON，也在环境变量 MEOWX_EVENT_JSON）：
+//                  插件日志记一行，提示写进状态文件给首页卡片显示（entry_pin.uc，规格 miaomiaowuC/Design/entry-pick.md §2 / §4）
 
 'use strict';
 
-import { readfile, writefile, open, popen } from 'fs';
+import { readfile, writefile, open, popen, rename } from 'fs';
 import { cursor } from 'uci';
 import { load_profile } from '/etc/meowx/ucode/include.uc';
 import { controller_base } from '/etc/meowx/ucode/proxy_server.uc';
+import { NOTICE_PATH, parse_event, log_line, add_notice, remove_panel } from '/etc/meowx/ucode/entry_pin.uc';
 
 const APP_LOG_PATH = '/var/log/meowx/app.log';
 const TEMP_DIR = '/var/run/meowx';
 const API_WAIT = 30;
 const HOOK = [ '/etc/init.d/meowx', 'subscription_changed' ];
 
-function log(msg) {
+function log(msg, tag) {
 	const t = localtime();
 	const fd = open(APP_LOG_PATH, 'a');
 	if (fd) {
-		fd.write(sprintf('[%04d-%02d-%02d %02d:%02d:%02d] [Realtime] %s\n', t.year, t.mon, t.mday, t.hour, t.min, t.sec, msg));
+		fd.write(sprintf('[%04d-%02d-%02d %02d:%02d:%02d] [%s] %s\n', t.year, t.mon, t.mday, t.hour, t.min, t.sec, tag ?? 'Realtime', msg));
 		fd.close();
 	}
 }
@@ -211,7 +214,33 @@ function changed(argv_key) {
 	return true;
 }
 
+// 入口固定回退提示的状态文件：读坏了当空的；写先写临时文件再改名（rpcd 同时可能在读）
+function notices_load() {
+	return parse_json(readfile(NOTICE_PATH) ?? '') ?? {};
+}
+
+function notices_save(state) {
+	const tmp = NOTICE_PATH + '.tmp';
+	if (writefile(tmp, sprintf('%J', state)) != null) {
+		rename(tmp, NOTICE_PATH);
+	}
+}
+
+function pin_released(arg) {
+	const e = parse_event(parse_json(getenv('MEOWX_EVENT_JSON') ?? arg ?? ''));
+	if (!e) {
+		log('An entry pin release event from the core could not be parsed, ignored.');
+		return false;
+	}
+	log(log_line(e), 'Entry');
+	notices_save(add_notice(notices_load(), e));
+	return true;
+}
+
 function clear(source) {
+	if (readfile(NOTICE_PATH) != null) {
+		notices_save(remove_panel(notices_load(), host_of, source));
+	}
 	const api = core_api();
 	if (!api) {
 		return false;
@@ -228,7 +257,9 @@ case 'changed':
 	exit(changed(ARGV[1]) ? 0 : 1);
 case 'clear':
 	exit(clear(ARGV[1]) ? 0 : 1);
+case 'pin_released':
+	exit(pin_released(ARGV[1]) ? 0 : 1);
 default:
-	print('usage: realtime_cli.uc apply | changed [key] | clear <panel base>\n');
+	print('usage: realtime_cli.uc apply | changed [key] | clear <panel base> | pin_released [JSON]\n');
 	exit(1);
 }
