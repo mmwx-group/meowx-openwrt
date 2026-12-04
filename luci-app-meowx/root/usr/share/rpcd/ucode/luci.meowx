@@ -1161,7 +1161,9 @@ const methods = {
 	api: {
 		args: { method: 'method', path: 'path', query: 'query', body: 'body' },
 		call: function(req) {
-			return api_request(req.args?.method, req.args?.path, req.args?.query, req.args?.body);
+			const res = api_request(req.args?.method, req.args?.path, req.args?.query, req.args?.body);
+			// ubus 的应答只能是对象：内核回数组的接口（如 POST /meowx/entries/probe）包成 { list }
+			return type(res) == 'array' ? { list: res } : res;
 		}
 	},
 	get_identifiers: {

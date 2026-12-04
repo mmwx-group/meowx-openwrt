@@ -872,6 +872,255 @@ body.mx-dark {
     white-space: nowrap;
 }
 
+/* 管理员自选转发链入口（entry-pick.md §3）：带候选的记录按链一行，展开是单选列表。
+   选项是 <button>，要多一个 .mx 才压得过「.mx button」的胶囊样式 */
+#view#view .mx-epick {
+    display: block;
+}
+
+#view#view .mx-epick__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 12px;
+}
+
+#view#view .mx-epick__titles {
+    flex: 1;
+    min-width: 200px;
+}
+
+#view#view .mx-epick__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+#view#view .mx-epick__meta {
+    color: var(--mx-t2);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+#view#view .mx-epick__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin-top: 4px;
+}
+
+#view#view .mx-epick__state {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+#view#view .mx-epick__state.is-pinned {
+    color: var(--mx-rose);
+    font-weight: 700;
+}
+
+#view#view .mx-epick__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* 行本身是次级底色，按钮换成卡片色才看得出来 */
+#view#view .mx .mx-epick .cbi-button {
+    background: var(--mx-elev);
+}
+
+#view#view .mx-epick__status .mx-entries__time {
+    margin-left: 0;
+}
+
+#view#view .mx-epick__body {
+    margin-top: 10px;
+}
+
+#view#view .mx-epick__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#view#view .mx .mx-epick__opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    line-height: 1.4;
+    padding: 9px 12px;
+    border: 1px solid var(--mx-stroke);
+    border-radius: var(--mx-r-cell);
+    background: var(--mx-elev);
+    color: var(--mx-t1);
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--mx-content) ease-out, background-color var(--mx-content) ease-out, opacity var(--mx-content) ease-out;
+}
+
+#view#view .mx .mx-epick__opt:active {
+    transform: none;
+}
+
+#view#view .mx .mx-epick__opt:hover:not(:disabled):not(.is-checked) {
+    border-color: var(--mx-rose);
+}
+
+#view#view .mx .mx-epick__opt.is-checked {
+    border-color: var(--mx-rose);
+    background: var(--mx-soft);
+    cursor: default;
+}
+
+#view#view .mx .mx-epick__opt:disabled {
+    cursor: default;
+}
+
+#view#view .mx .mx-epick__opt.is-off {
+    opacity: .5;
+}
+
+#view#view .mx .mx-epick__opt.is-busy {
+    opacity: .7;
+}
+
+/* 单选圈：选中 = 玫红实心点 */
+#view#view .mx-epick__radio {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--mx-t2);
+    box-sizing: border-box;
+}
+
+#view#view .mx-epick__opt.is-checked .mx-epick__radio {
+    border-color: var(--mx-rose);
+    background: radial-gradient(circle, var(--mx-rose) 0 4px, transparent 4.5px);
+}
+
+#view#view .mx-epick__opt.is-busy .mx-epick__radio {
+    border-color: var(--mx-rose);
+    border-right-color: transparent;
+    animation: mx-epick-spin .8s linear infinite;
+}
+
+@keyframes mx-epick-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+#view#view .mx-epick__main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#view#view .mx-epick__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+#view#view .mx-epick__opt .mx-epick__meta {
+    font-weight: 400;
+}
+
+#view#view .mx-epick__inuse {
+    padding: 0 8px;
+    font-size: 11px;
+}
+
+/* 选中行是淡粉底，小标换成卡片色才还看得出是个标签 */
+#view#view .mx-epick__opt.is-checked .mx-epick__inuse {
+    background: var(--mx-elev);
+}
+
+#view#view .mx-epick__ip {
+    color: var(--mx-t2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+#view#view .mx-epick__side {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+}
+
+#view#view .mx-epick__ms {
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#view#view .mx-epick__ms.is-good {
+    color: var(--mx-good);
+}
+
+#view#view .mx-epick__ms.is-mid {
+    color: var(--mx-mid);
+}
+
+#view#view .mx-epick__ms.is-slow {
+    color: var(--mx-slow);
+}
+
+#view#view .mx-epick__split {
+    color: var(--mx-t2);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+#view#view .mx-epick__hint {
+    margin-top: 8px;
+    color: var(--mx-t2);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#view#view .mx-epick__foot {
+    margin-top: 8px;
+}
+
+/* 自动回退提示（固定的入口不可用了，已回到跟随主控） */
+#view#view .mx-epick__notice {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: var(--mx-r-cell);
+    background: var(--mx-soft);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+#view#view .mx-epick__notice-title {
+    color: var(--mx-rose);
+    font-weight: 700;
+}
+
+#view#view .mx-epick__notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
 /* ---------- po0 加白卡（同客户端「流量控制 → po0 加白」） ---------- */
 
 #view#view .mx-po0__head {

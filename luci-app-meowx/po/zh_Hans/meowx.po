@@ -2795,3 +2795,114 @@ msgstr "这份订阅没有带订阅标识：刷新一次订阅再试；仍然没
 
 msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
 msgstr "规则已保存，但连不上内核的外部控制接口、没能换上；重载服务后生效。"
+
+msgid "Forwarding-chain entry"
+msgstr "转发链入口"
+
+msgid "Panel admin"
+msgstr "管理员"
+
+msgid "Chain %d"
+msgstr "转发链 %d"
+
+msgid "Nodes using it: %s"
+msgstr "用到它的节点：%s"
+
+msgid "Round robin across entries"
+msgstr "轮询"
+
+msgid "Lowest-latency entry first"
+msgstr "最低延迟优先"
+
+msgid "Primary / backup entries"
+msgstr "主备"
+
+msgid "Fewest connections first"
+msgstr "最少连接"
+
+msgid "Weighted entries"
+msgstr "加权"
+
+msgid "By remaining traffic"
+msgstr "按剩余流量"
+
+msgid "By billing cycle"
+msgstr "按周期"
+
+msgid "Following the panel → %s"
+msgstr "跟随主控 → %s"
+
+msgid "Pinned → %s"
+msgstr "已固定 → %s"
+
+msgid "Pinned %s"
+msgstr "固定于 %s"
+
+msgid "Choose entry"
+msgstr "选择入口"
+
+msgid "Hide entries"
+msgstr "收起"
+
+msgid "Follow the panel"
+msgstr "跟随主控"
+
+msgid "The panel now uses %s; follows along when it switches entries"
+msgstr "主控现在用：%s，换入口时自动跟上"
+
+msgid "In use by the panel"
+msgstr "主控在用"
+
+msgid "Entry unhealthy"
+msgstr "异常"
+
+msgid "The panel marks it unavailable"
+msgstr "主控判定不可用"
+
+msgid "Router timed out"
+msgstr "本机超时"
+
+msgid "Router %d + to exit %d"
+msgstr "本机 %d + 到出口 %d"
+
+msgid "Router %d · to exit unknown"
+msgstr "本机 %d · 到出口未知"
+
+msgid "To exit %d ms"
+msgstr "到出口 %d ms"
+
+msgid "The core did not answer"
+msgstr "内核没有应答"
+
+msgid "Could not test latency: %s"
+msgstr "没测成延迟：%s"
+
+msgid "Could not pin the entry: %s"
+msgstr "没能固定入口：%s"
+
+msgid "Could not go back to following the panel: %s"
+msgstr "没能恢复跟随主控：%s"
+
+msgid "%s is unavailable"
+msgstr "%s 不可用"
+
+msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
+msgstr "它已被移出入口组。这台路由器已回到跟随主控，现在走%s。"
+
+msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr "主控判定它不通。这台路由器已回到跟随主控，现在走%s。它恢复后不会自动再固定回去。"
+
+msgid "Got it"
+msgstr "知道了"
+
+msgid "Pick another entry"
+msgstr "换一个入口"
+
+msgid "Only this router changes (every device behind it uses this entry): new connections use \"%s\" right away, and it no longer follows the panel when the panel switches entries. If the panel marks it unavailable, the router goes back to following the panel and you are told here."
+msgstr "只改这台路由器（经过它的设备都走这个入口）：新连接马上走「%s」，主控再换入口这里不跟。它被主控判定不可用时，自动回到跟随主控并在这里提醒你。"
+
+msgid "The panel switches entries when they go online, are removed or fail, and this router follows. Pick an entry to pin only this router to it (every device behind it then uses that entry) — handy for testing a line."
+msgstr "入口上线、卸载或故障时主控会切换，这台路由器跟着换。选一个入口可以只让这台路由器固定走它（经过它的设备都走这个入口），方便测线路。"
+
+msgid "Follow the panel again"
+msgstr "恢复跟随主控"

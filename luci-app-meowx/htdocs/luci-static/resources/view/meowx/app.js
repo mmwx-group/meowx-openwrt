@@ -289,19 +289,32 @@ return baseclass.extend({
 
         // 账户卡、订阅卡，以及有生效中的入口覆盖时的「主控指定入口」卡（没有就不画）
         const cards = E('div', { class: 'mx-cards' });
-        let entryCard = meowx.renderEntryCard(data[6]);
+        let entryCard = null;
         let entriesAt = Date.now();
+        let lastEntries = [];
+        // 卡片里的操作（管理员选入口、测延迟）要重画时调：refetch 为真先重新问内核，否则用手上的数据原地重画
+        const updateEntries = function (refetch) {
+            return refetch ? refreshEntries() : drawEntries(lastEntries);
+        };
         const drawEntries = function (entries) {
-            entryCard?.remove();
-            entryCard = meowx.renderEntryCard(entries);
-            if (entryCard) {
-                cards.appendChild(entryCard);
+            lastEntries = entries ?? [];
+            const card = meowx.renderEntryCard(lastEntries, updateEntries);
+            if (entryCard && card && entryCard.parentNode) {
+                entryCard.replaceWith(card);
+            } else {
+                entryCard?.remove();
+                if (card) {
+                    cards.appendChild(card);
+                }
             }
+            entryCard = card;
         };
         const refreshEntries = function () {
             entriesAt = Date.now();
             return meowx.entryOverrides().then(drawEntries);
         };
+        lastEntries = data[6] ?? [];
+        entryCard = meowx.renderEntryCard(lastEntries, updateEntries);
         // 切回这一页时重取一次（main.js 调）
         this.refreshEntries = refreshEntries;
 

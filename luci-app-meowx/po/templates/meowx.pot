@@ -2788,3 +2788,114 @@ msgstr ""
 
 msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
 msgstr ""
+
+msgid "Forwarding-chain entry"
+msgstr ""
+
+msgid "Panel admin"
+msgstr ""
+
+msgid "Chain %d"
+msgstr ""
+
+msgid "Nodes using it: %s"
+msgstr ""
+
+msgid "Round robin across entries"
+msgstr ""
+
+msgid "Lowest-latency entry first"
+msgstr ""
+
+msgid "Primary / backup entries"
+msgstr ""
+
+msgid "Fewest connections first"
+msgstr ""
+
+msgid "Weighted entries"
+msgstr ""
+
+msgid "By remaining traffic"
+msgstr ""
+
+msgid "By billing cycle"
+msgstr ""
+
+msgid "Following the panel → %s"
+msgstr ""
+
+msgid "Pinned → %s"
+msgstr ""
+
+msgid "Pinned %s"
+msgstr ""
+
+msgid "Choose entry"
+msgstr ""
+
+msgid "Hide entries"
+msgstr ""
+
+msgid "Follow the panel"
+msgstr ""
+
+msgid "The panel now uses %s; follows along when it switches entries"
+msgstr ""
+
+msgid "In use by the panel"
+msgstr ""
+
+msgid "Entry unhealthy"
+msgstr ""
+
+msgid "The panel marks it unavailable"
+msgstr ""
+
+msgid "Router timed out"
+msgstr ""
+
+msgid "Router %d + to exit %d"
+msgstr ""
+
+msgid "Router %d · to exit unknown"
+msgstr ""
+
+msgid "To exit %d ms"
+msgstr ""
+
+msgid "The core did not answer"
+msgstr ""
+
+msgid "Could not test latency: %s"
+msgstr ""
+
+msgid "Could not pin the entry: %s"
+msgstr ""
+
+msgid "Could not go back to following the panel: %s"
+msgstr ""
+
+msgid "%s is unavailable"
+msgstr ""
+
+msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
+msgstr ""
+
+msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr ""
+
+msgid "Got it"
+msgstr ""
+
+msgid "Pick another entry"
+msgstr ""
+
+msgid "Only this router changes (every device behind it uses this entry): new connections use \"%s\" right away, and it no longer follows the panel when the panel switches entries. If the panel marks it unavailable, the router goes back to following the panel and you are told here."
+msgstr ""
+
+msgid "The panel switches entries when they go online, are removed or fail, and this router follows. Pick an entry to pin only this router to it (every device behind it then uses that entry) — handy for testing a line."
+msgstr ""
+
+msgid "Follow the panel again"
+msgstr ""

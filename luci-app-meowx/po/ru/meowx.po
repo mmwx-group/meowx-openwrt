@@ -2131,3 +2131,114 @@ msgstr "У подписки нет идентификатора: обновит�
 
 msgid "The rule is saved, but the core could not be reached to load it (no external controller); it takes effect after the service is reloaded."
 msgstr "Правило сохранено, но ядро недоступно (нет внешнего контроллера); оно начнёт действовать после перезагрузки службы."
+
+msgid "Forwarding-chain entry"
+msgstr "Вход цепочки пересылки"
+
+msgid "Panel admin"
+msgstr "Админ панели"
+
+msgid "Chain %d"
+msgstr "Цепочка %d"
+
+msgid "Nodes using it: %s"
+msgstr "Используют узлы: %s"
+
+msgid "Round robin across entries"
+msgstr "По кругу"
+
+msgid "Lowest-latency entry first"
+msgstr "Сначала с наименьшей задержкой"
+
+msgid "Primary / backup entries"
+msgstr "Основной / резервный"
+
+msgid "Fewest connections first"
+msgstr "Меньше всего соединений"
+
+msgid "Weighted entries"
+msgstr "Взвешенно"
+
+msgid "By remaining traffic"
+msgstr "По остатку трафика"
+
+msgid "By billing cycle"
+msgstr "По расчётному периоду"
+
+msgid "Following the panel → %s"
+msgstr "Следует за панелью → %s"
+
+msgid "Pinned → %s"
+msgstr "Закреплён → %s"
+
+msgid "Pinned %s"
+msgstr "Закреплён %s"
+
+msgid "Choose entry"
+msgstr "Выбрать вход"
+
+msgid "Hide entries"
+msgstr "Свернуть"
+
+msgid "Follow the panel"
+msgstr "Следовать за панелью"
+
+msgid "The panel now uses %s; follows along when it switches entries"
+msgstr "Панель сейчас использует: %s; при смене входа маршрутизатор переключится вместе с ней"
+
+msgid "In use by the panel"
+msgstr "Используется панелью"
+
+msgid "Entry unhealthy"
+msgstr "Неисправен"
+
+msgid "The panel marks it unavailable"
+msgstr "Панель считает его недоступным"
+
+msgid "Router timed out"
+msgstr "Маршрутизатор: тайм-аут"
+
+msgid "Router %d + to exit %d"
+msgstr "Маршрутизатор %d + до выхода %d"
+
+msgid "Router %d · to exit unknown"
+msgstr "Маршрутизатор %d · до выхода неизвестно"
+
+msgid "To exit %d ms"
+msgstr "До выхода %d мс"
+
+msgid "The core did not answer"
+msgstr "Ядро не ответило"
+
+msgid "Could not test latency: %s"
+msgstr "Не удалось измерить задержку: %s"
+
+msgid "Could not pin the entry: %s"
+msgstr "Не удалось закрепить вход: %s"
+
+msgid "Could not go back to following the panel: %s"
+msgstr "Не удалось вернуться к следованию за панелью: %s"
+
+msgid "%s is unavailable"
+msgstr "%s недоступен"
+
+msgid "It was removed from the entry group. This router is back to following the panel and now uses %s."
+msgstr "Он удалён из группы входов. Маршрутизатор снова следует за панелью и сейчас использует %s."
+
+msgid "The panel marked it unavailable. This router is back to following the panel and now uses %s. It will not be pinned again when it recovers."
+msgstr "Панель признала его недоступным. Маршрутизатор снова следует за панелью и сейчас использует %s. После восстановления он не будет закреплён автоматически."
+
+msgid "Got it"
+msgstr "Понятно"
+
+msgid "Pick another entry"
+msgstr "Выбрать другой вход"
+
+msgid "Only this router changes (every device behind it uses this entry): new connections use \"%s\" right away, and it no longer follows the panel when the panel switches entries. If the panel marks it unavailable, the router goes back to following the panel and you are told here."
+msgstr "Меняется только этот маршрутизатор (все устройства за ним идут через этот вход): новые соединения сразу идут через «%s», и при смене входа панелью маршрутизатор за ней не следует. Если панель признает вход недоступным, маршрутизатор вернётся к следованию за панелью и сообщит об этом здесь."
+
+msgid "The panel switches entries when they go online, are removed or fail, and this router follows. Pick an entry to pin only this router to it (every device behind it then uses that entry) — handy for testing a line."
+msgstr "Когда входы появляются, удаляются или выходят из строя, панель переключает их, и маршрутизатор следует за ней. Выберите вход, чтобы закрепить на нём только этот маршрутизатор (все устройства за ним пойдут через него), — удобно для проверки линии."
+
+msgid "Follow the panel again"
+msgstr "Снова следовать за панелью"
