@@ -36,6 +36,20 @@ return baseclass.extend({
             return opt;
         };
 
+        // LuCI 的 TableSection「添加」= data.add + map.save；而 map.save 在 parse 校验
+        // 失败时（catch 里再抛）不会执行 renderContents。于是连点几次「添加」时：第一行
+        // 加出来后它的必填字段（规则的 Type / Matcher、策略的 Matcher 等）为空，后续每次
+        // 「添加」的 save 都卡在这一行的校验上、表格不刷新，新加的行要等下一次成功保存才冒
+        // 出来。包一层 handleAdd：校验失败也无条件重渲染一次——parse 已把填好的字段写回
+        // data（空的必填容忍，最终保存时仍会校验），这样连点能逐行出现、已填内容不丢。
+        const tolerantAdd = function (sec) {
+            const base = sec.handleAdd;
+            sec.handleAdd = function (ev, name) {
+                return base.call(this, ev, name).catch(() => this.map.renderContents());
+            };
+            return sec;
+        };
+
         m = new form.Map('meowx');
 
         s = m.section(form.NamedSection, 'mixin', 'mixin', _('Mixin Option'));
@@ -196,6 +210,7 @@ return baseclass.extend({
         o.subsection.addremove = true;
         o.subsection.anonymous = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.rmempty = false;
@@ -346,6 +361,7 @@ return baseclass.extend({
         o.subsection.addremove = true;
         o.subsection.anonymous = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.rmempty = false;
@@ -366,6 +382,7 @@ return baseclass.extend({
         o.subsection.addremove = true;
         o.subsection.anonymous = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.rmempty = false;
@@ -390,6 +407,7 @@ return baseclass.extend({
         o.subsection.addremove = true;
         o.subsection.anonymous = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.rmempty = false;
@@ -416,6 +434,7 @@ return baseclass.extend({
         o.subsection.addremove = true;
         o.subsection.anonymous = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.rmempty = false;
@@ -568,6 +587,7 @@ return baseclass.extend({
         o.subsection.anonymous = true;
         o.subsection.addremove = true;
         o.subsection.sortable = true;
+        tolerantAdd(o.subsection);
 
         so = o.subsection.option(form.Flag, 'enabled', _('Enable'));
         so.default = 1;
