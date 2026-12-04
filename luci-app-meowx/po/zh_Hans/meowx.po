@@ -102,12 +102,12 @@ msgid "Traffic from LAN devices and the router to the servers of the nodes in th
 msgstr "局域网设备与路由器发往当前配置里各节点服务器的流量不进内核：设备上自己也开着代理客户端时，不会被路由器再代理一层。节点的域名经内核解析、每 30 分钟刷新一次；fake-ip 模式下这些域名还会加进 fake-ip 过滤名单，让设备拿到真实地址。"
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:173
-msgid "Bypass China Mainland IP"
-msgstr "绕过中国大陆 IP"
+msgid "Bypass China Mainland IPv4"
+msgstr "绕过中国大陆 IPv4"
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:176
-msgid "Bypass China Mainland IP6"
-msgstr "绕过中国大陆 IP6"
+msgid "Bypass China Mainland IPv6"
+msgstr "绕过中国大陆 IPv6"
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:189
 msgid "Bypass DSCP"

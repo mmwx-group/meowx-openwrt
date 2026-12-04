@@ -95,11 +95,11 @@ msgid "Traffic from LAN devices and the router to the servers of the nodes in th
 msgstr ""
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:173
-msgid "Bypass China Mainland IP"
+msgid "Bypass China Mainland IPv4"
 msgstr ""
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:176
-msgid "Bypass China Mainland IP6"
+msgid "Bypass China Mainland IPv6"
 msgstr ""
 
 #: applications/luci-app-meowx/htdocs/luci-static/resources/view/meowx/proxy.js:189
