@@ -23,6 +23,8 @@ STARTED_FLAG_PATH="$TEMP_DIR/started.flag"
 BRIDGE_NF_CALL_IPTABLES_FLAG_PATH="$TEMP_DIR/bridge_nf_call_iptables.flag"
 BRIDGE_NF_CALL_IP6TABLES_FLAG_PATH="$TEMP_DIR/bridge_nf_call_ip6tables.flag"
 LAST_ERROR_PATH="$TEMP_DIR/last_error"
+TUN_RETRY_PATH="$TEMP_DIR/tun_retry"
+TUN_RETRY_PENDING_PATH="$TEMP_DIR/tun_retry.pending"
 
 # ucode
 UCODE_DIR="$HOME_DIR/ucode"

@@ -22,6 +22,7 @@ extra_command 'subscription_changed' 'Core callback: a panel subscription change
 extra_command 'mesh_refresh' 'MeowNest whitelist direct turned on / off: refresh the active panel subscription (or just reload)'
 extra_command 'hot_reload' 'Rebuild the running config and let the running core load it in place (no restart; for local rule changes)'
 extra_command 'restore_tun_route' 'Restore the routes to the TUN device after the core re-created it (called by hotplug)'
+extra_command 'tun_retry' 'Restart in background after the core failed to take over the TUN device (called by the start check)'
 
 boot_func() {
 	# prepare files
@@ -47,6 +48,8 @@ boot() {
 start_service() {
 	# prepare files
 	prepare_files
+	# 不是 tun_retry 排的重启（用户 / 重载 / 开机）：TUN 重试次数从头算，还没执行的后台重试作废
+	[ "$MEOWX_TUN_RETRY" = 1 ] || rm -f "$TUN_RETRY_PATH" "$TUN_RETRY_PENDING_PATH"
 	# load config
 	config_load meowx
 	# check if enabled
@@ -105,6 +108,12 @@ start_service() {
 	local log_scheduled_clear log_scheduled_clear_cron
 	config_get_bool log_scheduled_clear "log" "scheduled_clear" 0
 	config_get log_scheduled_clear_cron "log" "scheduled_clear_cron"
+	# 整服务重载换了运行配置时 procd 会换掉内核：旧内核退出前 pidfile 仍指向它、手里还是旧 TUN，
+	# 记下它的身份（pid + 启动时间），service_started 不把它当成接管了 TUN 的新内核。
+	# 配置没变（procd 不重启）或 fast_reload（procd 只发 HUP）时同一个进程继续跑，是合法的同 PID 重载，不记
+	local old_core old_profile_md5
+	old_core=$(proc_identity "$(cat "$PID_FILE_PATH" 2> /dev/null)")
+	old_profile_md5=$(md5sum "$RUN_PROFILE_PATH" 2> /dev/null | cut -d ' ' -f 1)
 	# profile
 	if [ -n "$PREPARED_PROFILE" ]; then
 		# reload 已经生成并测试过
@@ -120,6 +129,10 @@ start_service() {
 			return
 		fi
 		install_file "$candidate_path" "$RUN_PROFILE_PATH"
+	fi
+	TUN_OLD_CORE=""
+	if [ -n "$old_core" ] && [ "$fast_reload" = 0 ] && [ "$old_profile_md5" != "$(md5sum "$RUN_PROFILE_PATH" 2> /dev/null | cut -d ' ' -f 1)" ]; then
+		TUN_OLD_CORE="$old_core"
 	fi
 	# start core
 	clear_error
@@ -553,6 +566,107 @@ test_profile_file() {
 	return 0
 }
 
+# 进程 $1 是否持有名为 $2 的 TUN：内核 TUNSETIFF 成功才会留着这个 fd，/proc/<pid>/fdinfo 里有「iff: <网卡名>」。
+# fdinfo 不带 iff 的老内核退一步：持有任何 /dev/net/tun 就算
+tun_held_by() {
+	local pid="$1" device="$2" fd info
+	[ -n "$pid" ] && [ -d "/proc/$pid/fd" ] || return 1
+	for fd in /proc/"$pid"/fd/*; do
+		[ "$(readlink "$fd" 2> /dev/null)" = "/dev/net/tun" ] || continue
+		info="/proc/$pid/fdinfo/${fd##*/}"
+		grep -q "^iff:" "$info" 2> /dev/null || return 0
+		grep -q -x "iff:[[:space:]]*$device" "$info" 2> /dev/null && return 0
+	done
+	return 1
+}
+
+# 除进程 $2 外还占着 TUN $1 的进程，「pid(进程名)」用空格隔开（只在失败时扫一遍）。
+# 只取 /proc/<pid>/comm，不取命令行：命令行可能带订阅地址或认证参数，会进插件日志
+tun_holders() {
+	local device="$1" exclude="$2" p pid holders
+	for p in /proc/[0-9]*; do
+		pid="${p#/proc/}"
+		[ "$pid" = "$exclude" ] || [ "$pid" = "$$" ] && continue
+		tun_held_by "$pid" "$device" || continue
+		holders="$holders $pid($(cat "$p/comm" 2> /dev/null))"
+	done
+	echo "${holders# }"
+}
+
+# 进程身份「pid:启动时间」，进程不在时为空（防 pid 复用）
+proc_identity() {
+	[ -n "$1" ] && [ -r "/proc/$1/stat" ] || return 0
+	echo "$1:$(cut -d ' ' -f 22 "/proc/$1/stat" 2> /dev/null)"
+}
+
+# 系统与网卡 $1 都没关 IPv6
+ipv6_usable() {
+	[ -d /proc/sys/net/ipv6 ] || return 1
+	[ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2> /dev/null)" = 1 ] && return 1
+	[ "$(cat "/proc/sys/net/ipv6/conf/$1/disable_ipv6" 2> /dev/null)" = 1 ] && return 1
+	return 0
+}
+
+# 表 $2 里有经 TUN $3 的缺省路由、且 pref $4 的策略规则查这张表（$1 = -4 / -6）
+tun_route_ready() {
+	ip "$1" route show table "$2" 2> /dev/null | grep -q -E "^default dev $3( |$)" || return 1
+	ip "$1" rule show pref "$4" 2> /dev/null | grep -q -E "lookup $2( |$)"
+}
+
+# 新内核没接管 TUN、或路由没生效：记日志与错误（首页显示），不装劫持；排一次后台延迟重启，连续失败最多 TUN_RETRY_MAX 次，
+# 成功启动后清零，用户手动启动 / 重启 / 重载也清零。排着的重试凭 TUN_RETRY_PENDING_PATH 里的令牌执行：
+# 停止、或别的启动 / 重载把它删了就作废
+TUN_RETRY_MAX=2
+tun_start_failed() {
+	local reason="$1" device="$2" core_pid="$3" holders count
+	holders=$(tun_holders "$device" "$core_pid")
+	[ -n "$holders" ] && log "Proxy" "TUN device $device is held by other processes: $holders."
+	set_error "$reason"
+	count=$(cat "$TUN_RETRY_PATH" 2> /dev/null)
+	count=${count:-0}
+	if [ "$count" -ge "$TUN_RETRY_MAX" ]; then
+		log "Proxy" "$reason Gave up after $count retries."
+		log "App" "Exit."
+		return
+	fi
+	count=$((count + 1))
+	echo "$count" > "$TUN_RETRY_PATH"
+	log "Proxy" "$reason Restart in background ($count/$TUN_RETRY_MAX)."
+	local token; token="$$.$count.$(cut -d ' ' -f 1 /proc/uptime)"
+	echo "$token" > "$TUN_RETRY_PENDING_PATH"
+	# 单独起一个脚本进程做（它自己的 $$ 才对得上 /proc），不拖住当前的启动 / 重载
+	/etc/init.d/meowx tun_retry "$device" "$token" < /dev/null > /dev/null 2>&1 &
+}
+
+# tun_start_failed 排的重启。本进程可能是从占着旧 TUN 的进程继承来的（旧内核 exec 的订阅回调 → 重载 → 这里），
+# 先关掉自己手里的 TUN fd，再等别的占用者退出（多半就是调用我们的那个重载，最多 30 秒），然后整服务重启
+tun_retry() {
+	local device="$1" token="$2" fd i
+	# rc.common 载入 procd.sh 时就拿了 procd 锁（fd 1000 上的 flock）并一直拿着：等待期间先放掉，
+	# 不然用户的停止 / 启动 / 重载都被卡到这次重试做完
+	exec 1000>&-
+	for fd in /proc/$$/fd/*; do
+		[ "$(readlink "$fd" 2> /dev/null)" = "/dev/net/tun" ] && eval "exec ${fd##*/}<&-"
+	done
+	i=0
+	while [ "$i" -lt 30 ] && [ -n "$(tun_holders "$device" "$(cat "$PID_FILE_PATH" 2> /dev/null)")" ]; do
+		[ "$(cat "$TUN_RETRY_PENDING_PATH" 2> /dev/null)" = "$token" ] || break
+		sleep 1
+		i=$((i + 1))
+	done
+	# 拿着 procd 锁核对并取走令牌、在本进程里重启：与用户的停止 / 启动 / 重载串行，
+	# 它们要么先作废了令牌（这里就不动），要么排在这次重启之后
+	procd_lock
+	if [ -z "$token" ] || [ "$(cat "$TUN_RETRY_PENDING_PATH" 2> /dev/null)" != "$token" ]; then
+		log "App" "TUN retry is cancelled."
+		return 0
+	fi
+	rm -f "$TUN_RETRY_PENDING_PATH"
+	log "App" "Restart (TUN retry)."
+	MEOWX_TUN_RETRY=1
+	restart
+}
+
 service_started() {
 	# check if started
 	if [ ! -f "$STARTED_FLAG_PATH" ]; then
@@ -616,10 +730,17 @@ service_started() {
 		# proxy
 		log "Proxy" "Enabled."
 		# wait for tun device online
+		# 只看同名网卡 UP 不够：旧内核的 TUN fd 被别的进程（订阅推送触发重载的回调链）继承时，旧网卡在旧内核退出后
+		# 仍然在、仍然 UP，新内核建同名网卡得到 EBUSY、不带 TUN 接着跑；路由挂到旧网卡上，等那个进程退出网卡被删，
+		# 路由跟着没了，打了 tun 标记的流量从 WAN 直接出去。所以要等到网卡确实由这次起来的内核进程持有
+		local core_pid
 		if [ "$tun_enable" = 1 ]; then
 			log "Proxy" "Waiting for tun device online within $tun_timeout seconds..."
 			while [ "$tun_timeout" -gt 0 ]; do
-				if ip -j link show dev "$tun_device" 2>/dev/null | jsonfilter -q -e "@[@['flags'][@='UP']]" > /dev/null 2>&1; then
+				core_pid=$(cat "$PID_FILE_PATH" 2> /dev/null)
+				if [ -n "$TUN_OLD_CORE" ] && [ "$(proc_identity "$core_pid")" = "$TUN_OLD_CORE" ]; then
+					: # procd 还没换掉旧内核
+				elif tun_held_by "$core_pid" "$tun_device" && ip -j link show dev "$tun_device" 2>/dev/null | jsonfilter -q -e "@[@['flags'][@='UP']]" > /dev/null 2>&1; then
 					log "Proxy" "TUN device is online."
 					break
 				fi
@@ -627,8 +748,7 @@ service_started() {
 				sleep "$tun_interval"
 			done
 			if [ "$tun_timeout" -le 0 ]; then
-				log "Proxy" "Timeout, TUN device is not online."
-				log "App" "Exit."
+				tun_start_failed "Timeout, TUN device $tun_device is not online or not held by the core." "$tun_device" "$core_pid"
 				return
 			fi
 		fi
@@ -679,6 +799,20 @@ service_started() {
 				ip -6 route replace unicast default dev "$tun_device" table "$tun_route_table"
 				ip -6 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
 			fi
+			# 路由与策略规则确实生效了才装劫持：没有路由时打了 tun 标记的流量会从 WAN 直接出去
+			if [ "$ipv4_proxy" = 1 ] && ! tun_route_ready -4 "$tun_route_table" "$tun_device" "$tun_rule_pref"; then
+				tun_start_failed "TUN route (IPv4 table $tun_route_table via $tun_device) is not in effect." "$tun_device" "$core_pid"
+				return
+			fi
+			# IPv6：系统与网卡都开着 IPv6 时同样必须生效（含只代理 IPv6）；关了 IPv6 时本来就没有 IPv6 流量，跳过、照旧启动
+			if [ "$ipv6_proxy" = 1 ]; then
+				if ! ipv6_usable "$tun_device"; then
+					log "Proxy" "IPv6 is disabled on the system or $tun_device, skip the IPv6 TUN route."
+				elif ! tun_route_ready -6 "$tun_route_table" "$tun_device" "$tun_rule_pref"; then
+					tun_start_failed "TUN route (IPv6 table $tun_route_table via $tun_device) is not in effect." "$tun_device" "$core_pid"
+					return
+				fi
+			fi
 			$FIREWALL_INCLUDE_SH
 		fi
 		if [ "$dns_mode" = "fake-ip" ] && [ -n "$fake_ip6_range" ]; then
@@ -695,6 +829,7 @@ service_started() {
 		utpl -S "$HIJACK_UT" | nft -f -
 		# check hijack
 		if nft list tables | grep -q meowx; then
+			rm -f "$TUN_RETRY_PATH"
 			log "Proxy" "Hijack successful."
 			# 绕过节点服务器地址：写成 IP 的节点已在劫持表里，域名要等内核起来经它解析，放后台做、不拖住启动
 			if [ "$(uci -q get meowx.proxy.bypass_proxy_server)" = "1" ]; then
@@ -708,6 +843,14 @@ service_started() {
 }
 
 service_stopped() {
+	# 停止作废还没执行的 TUN 重试（tun_retry 自己的重启不算：它执行前已取走令牌）
+	rm -f "$TUN_RETRY_PENDING_PATH"
+	# tun_retry 排的重启不按「停止时清空日志」清：要留着失败原因
+	if [ "$MEOWX_TUN_RETRY" = 1 ]; then
+		cleanup keep_logs
+		return
+	fi
+	rm -f "$TUN_RETRY_PATH"
 	cleanup
 }
 
