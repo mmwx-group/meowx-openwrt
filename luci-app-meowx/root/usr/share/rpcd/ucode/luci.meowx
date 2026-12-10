@@ -822,6 +822,61 @@ const methods = {
 			return res;
 		}
 	},
+	// 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set(key, address?, token?, slot?, enabled?) /
+	// reset(key)。只改这台路由器上的上报，不回写主控。没传的字段保持当前有效值（行上的开关只传 enabled）；token 留空 = 不改
+	// （界面只有脱敏写法），slot 为空串 = 不带槽位。实际上报的地址变了、服务又跑着就重载（直连规则写在配置里）；
+	// meowx-core 回 report_now（地址 / token / 槽位变了或重新启用）时在后台立刻报一次（同新增自定义 po0）
+	po0_panel: {
+		args: { action: 'action', key: 'key', address: 'address', token: 'token', slot: 'slot', enabled: false },
+		call: function(req) {
+			const action = req.args?.action;
+			const key = req.args?.key ?? '';
+			// 键 = <主控主机名>#<server_id>（或 #url:<上报地址>），由 po0 状态给出；整个值经 shell_quote，这里只挡空白与过长
+			// （ERE 的重复次数上限是 255，长度单独判）
+			if (length(key) > 600 || !match(key, /^[^[:space:]]+$/)) {
+				return { success: false, error: 'invalid key' };
+			}
+			let args;
+			if (action == 'reset') {
+				args = `po0 panel-reset ${shell_quote(key)}`;
+			} else if (action == 'set') {
+				args = `po0 panel-set ${shell_quote(key)}`;
+				if (req.args?.address != null) {
+					// 只放行地址里可能出现的字符（规范化在 meowx-core 里做）；POSIX 方括号里 ] 要放第一个
+					const address = trim(req.args.address);
+					if (!match(address, /^[][A-Za-z0-9.:\/_-]{1,255}$/)) {
+						return { success: false, error: 'invalid address' };
+					}
+					args += ' ' + shell_quote('address=' + address);
+				}
+				const token = trim(req.args?.token ?? '');
+				if (token != '') {
+					if (!match(token, /^pgnfw_[A-Za-z0-9_-]{4,200}$/)) {
+						return { success: false, error: 'invalid token' };
+					}
+					args += ' ' + shell_quote('token=' + token);
+				}
+				if (req.args?.slot != null) {
+					const slot = trim(req.args.slot);
+					if (!match(slot, /^[0-9]{0,2}$/)) {
+						return { success: false, error: 'invalid slot' };
+					}
+					args += ' ' + shell_quote('slot=' + slot);
+				}
+				if (req.args?.enabled != null) {
+					args += req.args.enabled ? ' enabled=1' : ' enabled=0';
+				}
+			} else {
+				return { success: false, error: 'invalid action' };
+			}
+			const urls = po0_urls();
+			const res = panel_cmd(args);
+			if (res?.success) {
+				panel_sync(urls, res.report_now == true);
+			}
+			return res;
+		}
+	},
 	// GGY 加白（同客户端「GGY 加白」）：action = status / enable / disable / add(token, note) / note(index, note) / remove(index)。
 	// 打开开关、开着时添加，由 meowx-core 当场报一次（最多 10 秒）再回状态；改了之后重挂白名单上报的定时任务（删除、改备注不报）。
 	// 回给界面的 token 都是脱敏写法

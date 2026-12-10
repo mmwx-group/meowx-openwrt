@@ -1271,6 +1271,57 @@ msgstr "加白伺服器位址：IP 或網域，可帶連接埠"
 msgid "Token, starts with pgnfw_ (@slot optional)"
 msgstr "token，pgnfw_ 開頭（可帶 @槽位）"
 
+msgid "Edited on this router"
+msgstr "已修改"
+
+msgid "Turned off on this router"
+msgstr "已關閉"
+
+msgid "Report this po0 server"
+msgstr "啟用（上報這台 po0）"
+
+msgid "po0 whitelist address"
+msgstr "位址"
+
+msgid "po0 token"
+msgstr "token"
+
+msgid "po0 slot"
+msgstr "槽位"
+
+msgid "Leave empty to keep %s"
+msgstr "留空 = 不改（目前 %s）"
+
+msgid "Token, starts with pgnfw_"
+msgstr "token，pgnfw_ 開頭"
+
+msgid "Empty = no slot"
+msgstr "留空 = 不帶槽位"
+
+msgid "No slot"
+msgstr "不帶槽位"
+
+msgid "Panel value: %s"
+msgstr "主控：%s"
+
+msgid "Invalid address: fill in an IP or domain, port optional"
+msgstr "位址不合法：填 IP 或網域，可帶連接埠"
+
+msgid "Fill the slot in its own field, not as @slot after the token"
+msgstr "token 不帶 @槽位，槽位填在「槽位」一欄"
+
+msgid "The token should start with pgnfw_"
+msgstr "token 應為 pgnfw_ 開頭的那一整串"
+
+msgid "The slot is a whole number from 0 to 99; leave it empty for no slot"
+msgstr "槽位填 0–99 的整數，留空 = 不帶槽位"
+
+msgid "Restore panel settings"
+msgstr "恢復主控設定"
+
+msgid "Changes only apply to reports from this router and are not written back to the panel."
+msgstr "只改這台路由器上的上報，不回寫主控。"
+
 msgid "Enter the po0 whitelist server address"
 msgstr "請填寫 po0 的加白伺服器位址"
 
