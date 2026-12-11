@@ -1535,12 +1535,14 @@ set_panel_cron() {
 	local schedule seed second
 	seed="$(panel_cron_seed)"
 	if [ -n "$(po0_report_urls)" ] || ggy_active || akile_active; then
-		# 每 10 分钟：从第 0–9 分钟里固定的一格起步
-		schedule="$((seed % 10))-59/10 * * * *"
-		second=$((seed / 10 % 60))
+		# 每 10 分钟：从第 1–9 分钟里固定的一格起步。整 10 分钟那一格不用：po0 那头别家的定时任务也都挤在那一分钟
+		# （用户实报：整 10 分钟触发的 776 次全部超时，挪到第 4 分钟后全部成功）
+		schedule="$((seed % 9 + 1))-59/10 * * * *"
+		second=$((seed / 9 % 60))
 	elif [ -f "/etc/meowx/panel.json" ]; then
-		schedule="$((seed % 60)) * * * *"
-		second=$((seed / 60 % 60))
+		# 每小时：54 个不逢十的分钟里固定的一个
+		schedule="$((seed % 54 + seed % 54 / 9 + 1)) * * * *"
+		second=$((seed / 54 % 60))
 	else
 		return
 	fi
@@ -1562,6 +1564,12 @@ panel_cron() {
 # $1 = timer：定时任务那一轮（启动、WAN 重新拨号时不带）
 panel_report() {
 	local before after
+	# 上报要联网（每台 po0 最长等 15 秒），别一路占着 procd 的锁：rc.common 一载入就拿了它，不放的话这段时间
+	# 用户点停止 / 重启都被卡住。末尾需要重载时另起一个 init 进程，由它自己去排队拿锁
+	exec 1000>&-
+	# 没了那把锁之后自己保证同一时刻只跑一轮（定时那一轮可能和网卡事件、启动后的那一次撞上）：已经有一轮在跑就不再报
+	exec 1001>"/var/lock/meowx_panel_report.lock"
+	flock -n 1001 || return 0
 	before="$(po0_report_urls)"
 	/usr/bin/meowx-core panel report > /dev/null 2>&1
 	# AkileCDN 白名单：查一次直连出口 IPv4，写进所选规则的入口白名单；定时那一轮出口 IP 没变的节点跳过
