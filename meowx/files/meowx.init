@@ -1520,18 +1520,34 @@ akile_active() {
 # 白名单上报间隔同客户端 FirewallReporter：有 po0、GGY 或 AkileCDN 加白时每 10 分钟（一台 po0 只有 5 个名额、全体用户共用，按最久没报的先挤掉），
 # 只有主控账户时每小时；都没有就不上报。只在服务跑着时挂（服务停了，路由器也就不经节点出去）。
 # 定时那一轮带 timer：AkileCDN 只在出口 IP 变了时才写（一条规则只放一个 IP，多台设备都开时别每 10 分钟互相覆盖）
+# 定时上报按设备错峰：cron 是按整点对齐的，所有路由器都写 `*/10` 的话会在同一秒一起打主控与 po0（一台 po0 全体用户共用）。
+# 每台设备取一个固定的偏移——在周期里的第几分钟、再加几秒——同一台每次都一样，不同设备摊在整个周期上。
+# 输出 0–65535 的数（物理网卡里最小的 MAC 的摘要；没有就用主机名 + 这次开机的 boot_id，重启后会换一个，无妨）。
+panel_cron_seed() {
+	local id dev
+	id="$(for dev in /sys/class/net/*; do [ -e "$dev/device" ] && cat "$dev/address" 2>/dev/null; done | grep -v '^00:00:00:00:00:00$' | sort | head -n1)"
+	[ -n "$id" ] || id="$(uci -q get system.@system[0].hostname)$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+	echo $((0x$(printf '%s' "$id" | md5sum | cut -c1-4)))
+}
+
 set_panel_cron() {
 	sed -i "/#meowx panel report/d" "/etc/crontabs/root" > /dev/null 2>&1
-	local schedule
+	local schedule seed second
+	seed="$(panel_cron_seed)"
 	if [ -n "$(po0_report_urls)" ] || ggy_active || akile_active; then
-		schedule="*/10 * * * *"
+		# 每 10 分钟：从第 0–9 分钟里固定的一格起步
+		schedule="$((seed % 10))-59/10 * * * *"
+		second=$((seed / 10 % 60))
 	elif [ -f "/etc/meowx/panel.json" ]; then
-		schedule="23 * * * *"
+		schedule="$((seed % 60)) * * * *"
+		second=$((seed / 60 % 60))
 	else
 		return
 	fi
 	log "App" "Set firewall whitelist report cron."
-	echo "$schedule /etc/init.d/meowx panel_report timer >/dev/null 2>&1 #meowx panel report" >> "/etc/crontabs/root"
+	# 秒级的偏移写在 cron 这一行里、调 init 脚本之前：init 脚本一载入就拿着 procd 的锁，在 panel_report 里面等的话，
+	# 这段时间用户点停止 / 重启都会被卡住。数字在这里算好：crontab 里 `%` 是换行，不能在那一行里现算。
+	echo "$schedule sleep $second; /etc/init.d/meowx panel_report timer >/dev/null 2>&1 #meowx panel report" >> "/etc/crontabs/root"
 }
 
 # 登录 / 退出 / 改 po0 / 改 GGY / 改 AkileCDN 加白后由 LuCI 调：服务跑着才挂定时任务
