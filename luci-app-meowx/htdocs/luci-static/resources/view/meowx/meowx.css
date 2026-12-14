@@ -3140,28 +3140,25 @@ body.mx-dark {
     color: var(--mx-t2);
 }
 
-/* 节点名旁的小标（回程奖牌 / 解锁 / 喵窝）：无底纯色图标，点开各自的气泡。颜色同 iOS 的 BadgeGlyph */
+/* 节点名旁的小标（喵窝 / 信息按钮）：无底纯色图标，点开各自的气泡。信息按钮 = 回程 + 解锁合成一颗，
+   颜色取两者里好的一档：金 = 金牌回程或全部解锁，绿 = 部分解锁，灰 = 只有银牌 / 一个都没解锁（同 iOS NodeInfoBadge）。
+   气泡里解锁那把锁同一套：全部解锁金、部分解锁绿、没有解锁灰 */
 #view#view .mx .mx-xbadge.is-gold,
-#view#view .mx-xglyph.is-gold {
+#view#view .mx-xglyph.is-gold,
+#view#view .mx-xglyph.is-full {
     color: #D99E26;
 }
 
-#view#view .mx .mx-xbadge.is-silver,
+#view#view .mx .mx-xbadge.is-gray,
 #view#view .mx-xglyph.is-silver {
     color: #9EA3AD;
 }
 
-#view#view .mx .mx-xbadge.is-full,
-#view#view .mx-xglyph.is-full {
+#view#view .mx .mx-xbadge.is-green,
+#view#view .mx-xglyph.is-partial {
     color: #33A85C;
 }
 
-#view#view .mx .mx-xbadge.is-partial,
-#view#view .mx-xglyph.is-partial {
-    color: #ED8F21;
-}
-
-#view#view .mx .mx-xbadge.is-none,
 #view#view .mx-xglyph.is-none {
     color: #8F949E;
 }
@@ -3369,11 +3366,48 @@ body.mx-dark {
 }
 
 #view#view .mx-xpop__tag.is-full {
-    color: #2E9654;
+    color: #B9861C;
 }
 
 #view#view .mx-xpop__tag.is-partial {
-    color: #D27C14;
+    color: #2E9654;
+}
+
+/* 信息按钮气泡：最上面节点名，下面「回程」「解锁」各一段，段与段之间一条细线 */
+#view#view .mx-xpop__section {
+    margin-top: 10px;
+}
+
+#view#view .mx-xpop__section + .mx-xpop__section {
+    padding-top: 10px;
+    border-top: 1px solid var(--mx-stroke);
+}
+
+#view#view .mx-xpop__head {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* 工具条上的「节点小标」下拉：解锁 / 回程 / 转发链入口三个开关（菜单样式同首页的切换订阅） */
+#view#view .mx-nodes__badgemenu {
+    position: relative;
+}
+
+/* 按钮排在工具条按钮的最左边（手机上折行后贴着卡片左缘）：菜单从按钮左缘往右展开，不出页面 */
+#view#view .mx-nodes__badgemenu .mx-menu {
+    right: auto;
+    left: 0;
+    transform-origin: top left;
+}
+
+#view#view .mx-menu__item.is-checked::after {
+    content: "";
+    margin-left: auto;
+    width: 5px;
+    height: 10px;
+    border-right: 2px solid var(--mx-rose);
+    border-bottom: 2px solid var(--mx-rose);
+    transform: rotate(45deg) translate(-2px, -1px);
 }
 
 #view#view .mx-xpop__cat {

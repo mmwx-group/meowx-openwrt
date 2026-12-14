@@ -2469,15 +2469,6 @@ msgstr "金牌：至少一条优质回程（CN2 GIA / CTG GIA / 9929 / CMIN2 / 1
 msgid "Unlocked %d/%d"
 msgstr "解锁 %d/%d"
 
-msgid "Gold return route — tap for the three carriers"
-msgstr "金牌回程 · 点开看三网回程"
-
-msgid "Silver return route — tap for the three carriers"
-msgstr "银牌回程 · 点开看三网回程"
-
-msgid "Unlocked %d/%d — tap for details"
-msgstr "解锁 %d/%d · 点开看详情"
-
 msgid "The core is too old to show return routes and unlocks. Update the core (About) to see them."
 msgstr "内核版本太旧，显示不了回程与解锁；在「关于」里更新内核后就有。"
 
@@ -2911,3 +2902,15 @@ msgstr "主控判定它不通（%s）。这台路由器已回到跟随主控，�
 
 msgid "The forwarding chain was deleted (%s). This router is back to following the panel."
 msgstr "这条转发链已被删除（%s），这台路由器已回到跟随主控。"
+
+msgid "Node badges"
+msgstr "节点小标"
+
+msgid "Unlocks"
+msgstr "解锁"
+
+msgid "Return routes"
+msgstr "回程"
+
+msgid "Return routes and unlocks — tap for details"
+msgstr "回程与解锁 · 点开看详情"
