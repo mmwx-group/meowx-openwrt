@@ -1236,6 +1236,106 @@ body.mx-dark {
     margin-top: 6px;
 }
 
+/* 主控登记的一台在本机修改过（规格 po0-panel-override.md §4）：标题后面「已修改 / 已关闭」小标，本机关掉的那行变灰 */
+#view#view .mx-po0__headline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+#view#view .mx-po0__headline > .mx-po0__addr {
+    min-width: 0;
+}
+
+#view#view .mx-po0__flag {
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--mx-soft);
+    color: var(--mx-rose);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#view#view .mx-po0__flag.is-off {
+    border: 1px solid var(--mx-stroke);
+    background: transparent;
+    color: var(--mx-t2);
+}
+
+#view#view .mx-po0__row.is-off > .mx-po0__main {
+    opacity: .55;
+}
+
+#view#view .mx-po0__row > input[type="checkbox"] {
+    flex: none;
+}
+
+/* 编辑主控登记的一台：地址 / token / 槽位三栏（窄屏一栏一行），每栏下面是主控给的原值 */
+#view#view .mx-po0edit {
+    align-items: stretch;
+}
+
+#view#view .mx-po0edit__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+}
+
+#view#view .mx-po0edit__field {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+#view#view .mx-po0edit__field > .mx-quickadd__input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#view#view .mx-po0edit__label {
+    color: var(--mx-t2);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#view#view .mx-po0edit__origin {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mx-t2);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+}
+
+#view#view .mx-po0edit__enable {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 13px;
+}
+
+#view#view .mx-po0edit__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#view#view .mx .mx-po0edit__reset {
+    margin-left: auto;
+}
+
+@media (max-width: 640px) {
+    #view#view .mx-po0edit__fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* po0 槽位气泡（规格 po0-ggy-results.md §2）：锚定在「槽位」按钮上，右对齐往下弹，点外面关 */
 #view#view .mx-po0slots {
     position: relative;

@@ -193,6 +193,13 @@ const callMeowXPo0 = rpc.declare({
     expect: { '': {} }
 });
 
+const callMeowXPo0Panel = rpc.declare({
+    object: 'luci.meowx',
+    method: 'po0_panel',
+    params: ['action', 'key', 'address', 'token', 'slot', 'enabled'],
+    expect: { '': {} }
+});
+
 const callMeowXGgy = rpc.declare({
     object: 'luci.meowx',
     method: 'ggy',
@@ -1005,6 +1012,13 @@ return baseclass.extend({
         return L.resolveDefault(callMeowXPo0('status', '', '', 0, ''), { success: false, enabled: false, custom: [], panel: [] });
     },
 
+    // 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set / reset。
+    // fields = { address, token, slot, enabled }：没给的字段不传（保持当前有效值，行上的开关只给 enabled）；token 留空 = 不改；slot 为 '' = 不带槽位
+    po0Panel: function (action, key, fields) {
+        fields = fields ?? {};
+        return callMeowXPo0Panel(action, key, fields.address, fields.token, fields.slot, fields.enabled);
+    },
+
     // GGY 加白：opts = { token, index, note }
     ggy: function (action, opts) {
         opts = opts ?? {};
@@ -1471,20 +1485,24 @@ return baseclass.extend({
 
     // po0 加白卡（同客户端「流量控制 → po0 加白」+「自定义 po0 服务器」）：开关、主控登记的列表、自己添加的列表。
     // 每台 po0 一行显示上一次上报的结果，「槽位」点开气泡看这台 po0 的白名单（规格 po0-ggy-results.md）；自己添加的可写备注。
+    // 主控登记的每台可在本机修改（地址 / token / 槽位 / 开关，规格 po0-panel-override.md）：行上有开关与「编辑」，改过的标「已修改」、
+    // 关掉的整行变灰标「已关闭」；只改这台路由器上的上报，不回写主控。
     // 每次操作后用回包原地重画这张卡；token 只显示脱敏写法，完整值只在路由器上
     renderPo0Card: function (po0, loggedIn) {
         const card = E('div', { class: 'mx-account mx-po0' });
         let editing = -1;   // 正在改备注的自定义条目序号
+        let panelEditing = null;   // 正在编辑的主控登记条目的键
         let current = po0 ?? {};
-        // 打开开关 / 添加之后路由器在后台上报：过一会儿再取两次状态，把结果补上（正在改备注时不打断）
+        // 打开开关 / 添加 / 改了主控登记的一台之后路由器在后台上报：过一会儿再取两次状态，把结果补上（正在编辑时不打断）
+        const idle = () => editing < 0 && panelEditing == null;
         const refreshLater = () => {
             for (const delay of [5000, 15000]) {
                 setTimeout(() => {
-                    if (!card.isConnected || editing >= 0) {
+                    if (!card.isConnected || !idle()) {
                         return;
                     }
                     this.po0Status().then((res) => {
-                        if (res?.success && card.isConnected && editing < 0 && JSON.stringify(res) != JSON.stringify(current)) {
+                        if (res?.success && card.isConnected && idle() && JSON.stringify(res) != JSON.stringify(current)) {
                             draw(res);
                         }
                     });
@@ -1509,6 +1527,17 @@ return baseclass.extend({
                         refreshLater();
                     }
                 }));
+            // 主控登记的一台：set / reset。回包带 report_now（地址 / token / 槽位变了或重新启用）时路由器在后台报了一次，过一会儿补结果
+            const actPanel = (action, key, fields) => this.po0Panel(action, key, fields).then((res) => {
+                if (res?.success) {
+                    panelEditing = null;
+                    draw(res);
+                    if (res.report_now) {
+                        refreshLater();
+                    }
+                }
+                return res;
+            });
 
             const toggle = E('input', { type: 'checkbox', 'aria-label': _('po0 Whitelist') });
             toggle.checked = !!state.enabled;
@@ -1553,13 +1582,55 @@ return baseclass.extend({
                 } else if (panel.length == 0) {
                     children.push(E('div', { class: 'mx-po0__empty' }, _('No po0 servers for this account.')));
                 } else {
-                    children.push(E('div', { class: 'mx-po0__list' }, panel.map((server) => E('div', { class: 'mx-po0__row' }, [
-                        E('div', { class: 'mx-po0__main' }, [
-                            E('div', { class: 'mx-po0__addr' }, server.name || server.host),
-                            server.name ? E('div', { class: 'mx-po0__token' }, server.host) : ''
-                        ].concat(status(server.result))),
-                        slots(server.name || server.host, server.result)
-                    ]))));
+                    children.push(E('div', { class: 'mx-po0__list' }, panel.map((server) => {
+                        const title = server.name || server.host;
+                        if (server.key && server.key == panelEditing) {
+                            return this.renderPo0PanelEditor(server,
+                                (fields) => actPanel('set', server.key, fields),
+                                () => actPanel('reset', server.key),
+                                () => { panelEditing = null; draw(state); });
+                        }
+                        // 本机关掉的：整行变灰、不报，没有结果与槽位
+                        const off = server.enabled === false;
+                        const flags = [];
+                        if (server.modified) {
+                            flags.push(E('span', { class: 'mx-po0__flag' }, _('Edited on this router')));
+                        }
+                        if (off) {
+                            flags.push(E('span', { class: 'mx-po0__flag is-off' }, _('Turned off on this router')));
+                        }
+                        const row = [
+                            E('div', { class: 'mx-po0__main' }, [
+                                E('div', { class: 'mx-po0__headline' }, [E('div', { class: 'mx-po0__addr' }, title)].concat(flags)),
+                                server.name ? E('div', { class: 'mx-po0__token' }, server.host) : ''
+                            ].concat(off ? [] : status(server.result))),
+                            off ? '' : slots(title, server.result)
+                        ];
+                        // 老内核 / 还没重取过列表的老条目没有键：只能看
+                        if (server.key) {
+                            const enable = E('input', { type: 'checkbox', 'aria-label': _('Report this po0 server'), title: _('Report this po0 server') });
+                            enable.checked = !off;
+                            enable.addEventListener('change', () => {
+                                enable.disabled = true;
+                                const undo = (res) => {
+                                    enable.checked = !enable.checked;
+                                    enable.disabled = false;
+                                    fail(res);
+                                };
+                                actPanel('set', server.key, { enabled: enable.checked }).then((res) => {
+                                    if (!res?.success) {
+                                        undo(res);
+                                    }
+                                }, (err) => undo({ error: String(err?.message ?? err) }));
+                            });
+                            row.push(enable, E('button', {
+                                type: 'button',
+                                class: 'cbi-button',
+                                click: () => { panelEditing = server.key; draw(state); }
+                            }, _('Edit')));
+                        }
+                        return E('div', { class: 'mx-po0__row' + (off ? ' is-off' : '') }, row);
+                    })));
                 }
             }
 
@@ -1625,6 +1696,97 @@ return baseclass.extend({
         };
         draw(current);
         return card;
+    },
+
+    // 编辑主控登记的一台 po0（规格 po0-panel-override.md §4）：地址 / token（密码框）/ 槽位 /「启用」，每栏下面写主控给的原值（token 脱敏）。
+    // 预填当前的有效值；token 框留空 = 不改（界面拿不到完整 token），槽位留空 = 不带槽位；与主控相同的值不记成修改（meowx-core 里比）。
+    // 校验不过就地提示、不保存；有本机修改时底部有「恢复主控配置」。onSave(fields) / onReset() 回 meowx-core 的回包，成功时由卡片重画
+    renderPo0PanelEditor: function (server, onSave, onReset, onCancel) {
+        const origin = server.origin ?? {};
+        const error = E('div', { class: 'mx-account__error', hidden: '' });
+        const fail = (text) => {
+            error.textContent = text || _('Operation failed');
+            error.hidden = false;
+        };
+        const currentToken = String(server.token ?? '').replace(/@[0-9]+$/, '');
+        const address = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.host ?? '', autocomplete: 'off', spellcheck: 'false',
+            placeholder: _('Whitelist server address: IP or domain, port optional'), 'aria-label': _('po0 whitelist address') });
+        const token = E('input', { type: 'password', class: 'mx-quickadd__input', autocomplete: 'new-password', 'aria-label': _('po0 token'),
+            placeholder: currentToken ? _('Leave empty to keep %s').format(currentToken) : _('Token, starts with pgnfw_') });
+        const slot = E('input', { type: 'text', class: 'mx-quickadd__input', inputmode: 'numeric', maxlength: 2, autocomplete: 'off',
+            value: server.slot != null ? String(server.slot) : '', placeholder: _('Empty = no slot'), 'aria-label': _('po0 slot') });
+        const enabled = E('input', { type: 'checkbox', 'aria-label': _('Report this po0 server') });
+        enabled.checked = server.enabled !== false;
+        const field = (label, input, originText) => E('div', { class: 'mx-po0edit__field' }, [
+            E('div', { class: 'mx-po0edit__label' }, label),
+            input,
+            E('div', { class: 'mx-po0edit__origin' }, _('Panel value: %s').format(originText))
+        ]);
+        const save = E('button', {
+            type: 'button',
+            class: 'cbi-button cbi-button-action',
+            click: (ev) => {
+                const a = address.value.trim(), t = token.value.trim(), s = slot.value.trim();
+                const badAddress = !/^[\[\]A-Za-z0-9.:\/_-]{1,255}$/.test(a);
+                const badToken = t != '' && !/^pgnfw_[A-Za-z0-9_-]{4,200}$/.test(t);
+                const badSlot = !/^[0-9]{0,2}$/.test(s);
+                address.classList.toggle('is-invalid', badAddress);
+                token.classList.toggle('is-invalid', badToken);
+                slot.classList.toggle('is-invalid', badSlot);
+                if (badAddress) {
+                    return fail(a ? _('Invalid address: fill in an IP or domain, port optional') : _('Enter the po0 whitelist server address'));
+                }
+                if (badToken) {
+                    return fail(t.includes('@') ? _('Fill the slot in its own field, not as @slot after the token') : _('The token should start with pgnfw_'));
+                }
+                if (badSlot) {
+                    return fail(_('The slot is a whole number from 0 to 99; leave it empty for no slot'));
+                }
+                error.hidden = true;
+                return this.busy(ev.currentTarget, () => onSave({ address: a, token: t, slot: s, enabled: enabled.checked }).then((res) => {
+                    if (!res?.success) {
+                        fail(res?.error);
+                    }
+                }, (err) => fail(String(err?.message ?? err))));
+            }
+        }, _('Save'));
+        for (const input of [address, token, slot]) {
+            input.addEventListener('keydown', (ev) => {
+                if (ev.key == 'Enter') {
+                    ev.preventDefault();
+                    save.click();
+                } else if (ev.key == 'Escape') {
+                    onCancel();
+                }
+            });
+        }
+        const actions = [save, E('button', { type: 'button', class: 'cbi-button', click: onCancel }, _('Cancel'))];
+        if (server.override) {
+            actions.push(E('button', {
+                type: 'button',
+                class: 'cbi-button cbi-button-negative mx-po0edit__reset',
+                click: (ev) => this.busy(ev.currentTarget, () => onReset().then((res) => {
+                    if (!res?.success) {
+                        fail(res?.error);
+                    }
+                }, (err) => fail(String(err?.message ?? err))))
+            }, _('Restore panel settings')));
+        }
+        requestAnimationFrame(() => address.focus());
+        return E('div', { class: 'mx-po0__row mx-po0__row--edit mx-po0edit' }, [
+            E('div', { class: 'mx-po0__main' }, [
+                E('div', { class: 'mx-po0__addr' }, server.name || server.host),
+                E('div', { class: 'mx-po0__token' }, _('Changes only apply to reports from this router and are not written back to the panel.')),
+                E('div', { class: 'mx-po0edit__fields' }, [
+                    field(_('po0 whitelist address'), address, origin.address || '-'),
+                    field(_('po0 token'), token, origin.token || '-'),
+                    field(_('po0 slot'), slot, origin.slot != null ? String(origin.slot) : _('No slot'))
+                ]),
+                E('label', { class: 'mx-po0edit__enable' }, [enabled, E('span', {}, _('Report this po0 server'))]),
+                error,
+                E('div', { class: 'mx-po0edit__actions' }, actions)
+            ])
+        ]);
     },
 
     // 改备注的一行（po0 自定义服务器 / GGY token 共用）：输入框 + 保存 / 取消，空 = 清除备注；最多 40 个字

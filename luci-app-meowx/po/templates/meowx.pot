@@ -1264,6 +1264,57 @@ msgstr ""
 msgid "Token, starts with pgnfw_ (@slot optional)"
 msgstr ""
 
+msgid "Edited on this router"
+msgstr ""
+
+msgid "Turned off on this router"
+msgstr ""
+
+msgid "Report this po0 server"
+msgstr ""
+
+msgid "po0 whitelist address"
+msgstr ""
+
+msgid "po0 token"
+msgstr ""
+
+msgid "po0 slot"
+msgstr ""
+
+msgid "Leave empty to keep %s"
+msgstr ""
+
+msgid "Token, starts with pgnfw_"
+msgstr ""
+
+msgid "Empty = no slot"
+msgstr ""
+
+msgid "No slot"
+msgstr ""
+
+msgid "Panel value: %s"
+msgstr ""
+
+msgid "Invalid address: fill in an IP or domain, port optional"
+msgstr ""
+
+msgid "Fill the slot in its own field, not as @slot after the token"
+msgstr ""
+
+msgid "The token should start with pgnfw_"
+msgstr ""
+
+msgid "The slot is a whole number from 0 to 99; leave it empty for no slot"
+msgstr ""
+
+msgid "Restore panel settings"
+msgstr ""
+
+msgid "Changes only apply to reports from this router and are not written back to the panel."
+msgstr ""
+
 msgid "Enter the po0 whitelist server address"
 msgstr ""
 
