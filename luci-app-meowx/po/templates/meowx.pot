@@ -2462,15 +2462,6 @@ msgstr ""
 msgid "Unlocked %d/%d"
 msgstr ""
 
-msgid "Gold return route — tap for the three carriers"
-msgstr ""
-
-msgid "Silver return route — tap for the three carriers"
-msgstr ""
-
-msgid "Unlocked %d/%d — tap for details"
-msgstr ""
-
 msgid "The core is too old to show return routes and unlocks. Update the core (About) to see them."
 msgstr ""
 
@@ -2903,4 +2894,16 @@ msgid "The panel marked it unavailable (%s). This router is back to following th
 msgstr ""
 
 msgid "The forwarding chain was deleted (%s). This router is back to following the panel."
+msgstr ""
+
+msgid "Node badges"
+msgstr ""
+
+msgid "Unlocks"
+msgstr ""
+
+msgid "Return routes"
+msgstr ""
+
+msgid "Return routes and unlocks — tap for details"
 msgstr ""

@@ -28,6 +28,32 @@ const MESH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.49 4.
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.1l-5.9 3.3 1.3-6.5-4.9-4.6 6.6-.8z"/></svg>';
 const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10V7.5a5 5 0 0 1 10 0V10h.5A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2.3 0h5.4V7.5a2.7 2.7 0 0 0-5.4 0z"/></svg>';
 const UNLOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 10h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zM7 10V7.5a5 5 0 0 1 9.9-1h-2.4a2.7 2.7 0 0 0-5.2 1V10z"/></svg>';
+// 信息按钮（回程 + 解锁合成一颗）：一大两小三颗四角星芒（同 iOS sparkles、安卓 auto_awesome 的形状）。别换回带圈的 ⓘ：带颜色时像在提示节点出问题
+const SPARKLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 4.5Q10.4 11.1 17 12Q10.4 12.9 9.5 19.5Q8.6 12.9 2 12Q8.6 11.1 9.5 4.5zM18.5 1.5Q19 4.5 22 5Q19 5.5 18.5 8.5Q18 5.5 15 5Q18 4.5 18.5 1.5zM18.5 16Q18.9 18.6 21.5 19Q18.9 19.4 18.5 22Q18.1 19.4 15.5 19Q18.1 18.6 18.5 16z"/></svg>';
+
+// 节点小标开关（同 iOS / 安卓「节点小标」：解锁 / 回程 / 转发链入口，缺省全开；喵窝小标没有开关）：只管这一页显不显示，数据照常拉。
+// 是每个浏览者自己的偏好，存浏览器，不写进路由器配置
+const BADGES_KEY = 'meowx.nodes.badges';
+const BADGE_PREFS = [['unlock', () => _('Unlocks')], ['route', () => _('Return routes')], ['entry', () => _('Forwarding-chain entry')]];
+
+function loadBadgePrefs() {
+    const prefs = { unlock: true, route: true, entry: true };
+    try {
+        const saved = JSON.parse(localStorage.getItem(BADGES_KEY) ?? '{}');
+        for (const k in prefs) {
+            if (typeof saved?.[k] == 'boolean') {
+                prefs[k] = saved[k];
+            }
+        }
+    } catch (e) { }
+    return prefs;
+}
+
+function saveBadgePrefs(prefs) {
+    try {
+        localStorage.setItem(BADGES_KEY, JSON.stringify(prefs));
+    } catch (e) { }
+}
 
 const CARRIERS = { telecom: () => _('Carrier: China Telecom'), unicom: () => _('Carrier: China Unicom'), mobile: () => _('Carrier: China Mobile') };
 
@@ -169,7 +195,8 @@ function renderPage(initial) {
         busy: new Set(),         // 正在测的节点 / 组（`n:` / `g:` 前缀）
         expanded: loadExpanded(),
         acting: 0,               // 正在选节点 / 切模式：这期间不按轮询重画
-        popover: null,           // { kind: mesh / medal / unlock, node, ip, anchor }
+        popover: null,           // { kind: mesh / info, node, ip, anchor }
+        badgePrefs: loadBadgePrefs(),
         extras: { nodes: {} },   // 三网回程奖牌与解锁（rpcd node_extras，缓存 10 分钟）
         columns: 0
     };
@@ -313,7 +340,7 @@ function renderPage(initial) {
         state.mode = mode;
     }));
 
-    // ---- 气泡（喵窝链路 / 三网回程 / 解锁）：同一时间只开一个，点外面 / Esc 关 ----
+    // ---- 气泡（喵窝链路 / 回程与解锁）：同一时间只开一个，点外面 / Esc 关 ----
 
     const closePopover = () => {
         state.popover = null;
@@ -346,14 +373,28 @@ function renderPage(initial) {
         return children;
     };
 
-    // 三网回程（同 iOS ReturnRoutesDetail）：节点名 + 金牌 / 银牌，三行「电信 / 联通 / 移动  线路类型  地区」，优质线路标出来
-    const medalContent = (p) => {
-        const x = state.extras.nodes?.[p.node] ?? {};
+    // 节点的回程 / 解锁数据，按「节点小标」开关过滤：关掉的那项当作没有（不参与信息按钮取色、气泡里也没有那一段）。
+    // tone = 两者里好的那一档（同 iOS NodeInfoBadge）：金 = 金牌回程或全部解锁，绿 = 部分解锁，灰 = 只有银牌 / 一个都没解锁；
+    // 两种都没有 → null，不画信息按钮
+    const nodeInfo = (name) => {
+        const x = state.extras.nodes?.[name];
+        const medal = state.badgePrefs.route && (x?.medal == 'gold' || x?.medal == 'silver') ? x : null;
+        const unlocks = state.badgePrefs.unlock && Array.isArray(x?.unlocks) && x.unlocks.length > 0 ? x.unlocks : null;
+        if (!medal && !unlocks) {
+            return null;
+        }
+        const level = unlocks ? unlockSummary(unlocks).level : null;
+        const tone = medal?.medal == 'gold' || level == 'full' ? 'gold' : level == 'partial' ? 'green' : 'gray';
+        return { medal: medal, unlocks: unlocks, tone: tone };
+    };
+
+    // 三网回程一段（同 iOS ReturnRoutesDetail 的 sectionTitle 版）：头行「回程」+ 金牌 / 银牌，三行「电信 / 联通 / 移动  线路类型  地区」，优质线路标出来
+    const medalSection = (x) => {
         const gold = x.medal == 'gold';
         const routes = Array.isArray(x.routes) ? x.routes : [];
-        return [
-            E('div', { class: 'mx-meshpop__title' }, [
-                glyph('mx-xglyph ' + (gold ? 'is-gold' : 'is-silver'), STAR_SVG), E('span', {}, p.node),
+        return E('div', { class: 'mx-xpop__section' }, [
+            E('div', { class: 'mx-meshpop__title mx-xpop__head' }, [
+                glyph('mx-xglyph ' + (gold ? 'is-gold' : 'is-silver'), STAR_SVG), E('span', {}, _('Return routes')),
                 E('span', { class: 'mx-xpop__tag ' + (gold ? 'is-gold' : 'is-silver') }, gold ? _('Gold medal') : _('Silver medal'))
             ]),
             routes.length == 0
@@ -365,20 +406,20 @@ function renderPage(initial) {
                     E('span', { class: 'mx-xpop__region' }, r.region || '')
                 ]))),
             E('div', { class: 'mx-meshpop__note' }, _('Gold: at least one premium return route (CN2 GIA / CTG GIA / 9929 / CMIN2 / 163 PP). Judged by the panel.'))
-        ];
+        ]);
     };
 
-    // 解锁（同 iOS UnlockBadge 的详情）：节点名 + 「解锁 x/y」，按流媒体 / AI / 其他分组列服务与结论
-    const unlockContent = (p) => {
-        const list = state.extras.nodes?.[p.node]?.unlocks ?? [];
+    // 解锁一段（同 iOS UnlockDetail 的 sectionTitle 版）：头行「解锁」+「解锁 x/y」，按流媒体 / AI / 其他分组列服务与结论。
+    // 头行那把锁：全部解锁金、部分解锁绿、没有解锁灰（同信息按钮那一套）
+    const unlockSection = (list) => {
         const sum = unlockSummary(list);
         const groups = {};
         for (const e of [...list].sort((a, b) => (UNLOCK_ORDER[a.service] ?? 999) - (UNLOCK_ORDER[b.service] ?? 999))) {
             const cat = UNLOCK_META[e.service]?.cat ?? 'other';
             (groups[cat] = groups[cat] ?? []).push(e);
         }
-        const children = [E('div', { class: 'mx-meshpop__title' }, [
-            glyph('mx-xglyph is-' + sum.level, sum.level == 'none' ? LOCK_SVG : UNLOCK_SVG), E('span', {}, p.node),
+        const children = [E('div', { class: 'mx-meshpop__title mx-xpop__head' }, [
+            glyph('mx-xglyph is-' + sum.level, sum.level == 'none' ? LOCK_SVG : UNLOCK_SVG), E('span', {}, _('Unlocks')),
             E('span', { class: 'mx-xpop__tag is-' + sum.level }, _('Unlocked %d/%d').format(sum.unlocked, sum.total))
         ])];
         for (const [cat, title] of UNLOCK_CATEGORIES) {
@@ -394,7 +435,17 @@ function renderPage(initial) {
                 ]);
             })));
         }
-        return children;
+        return E('div', { class: 'mx-xpop__section' }, children);
+    };
+
+    // 信息按钮的气泡：最上面节点名只写一次，下面「回程」「解锁」两段；只有一种数据（或另一项被开关关掉）时只有那一段
+    const infoContent = (p) => {
+        const info = nodeInfo(p.node);
+        return [
+            E('div', { class: 'mx-meshpop__title' }, E('span', {}, p.node)),
+            info?.medal ? medalSection(info.medal) : '',
+            info?.unlocks ? unlockSection(info.unlocks) : ''
+        ];
     };
 
     const drawPopover = () => {
@@ -402,8 +453,8 @@ function renderPage(initial) {
         if (!p) {
             return;
         }
-        pop.replaceChildren(...(p.kind == 'medal' ? medalContent(p) : p.kind == 'unlock' ? unlockContent(p) : meshContent(p)));
-        pop.classList.toggle('is-wide', p.kind == 'unlock');
+        pop.replaceChildren(...(p.kind == 'info' ? infoContent(p) : meshContent(p)));
+        pop.classList.toggle('is-wide', p.kind == 'info' && !!nodeInfo(p.node)?.unlocks);
         // 摆在小标下面，横向不出页面
         const a = p.anchor.getBoundingClientRect();
         const r = root.getBoundingClientRect();
@@ -441,21 +492,26 @@ function renderPage(initial) {
         if (state.popover && !ev.target.closest?.('.mx-meshpop') && !ev.target.closest?.('.mx-xbadge')) {
             closePopover();
         }
+        if (!ev.target.closest?.('.mx-nodes__badgemenu')) {
+            badgeMenu.classList.remove('is-open');
+        }
     });
     document.addEventListener('keydown', (ev) => {
         if (ev.key == 'Escape') {
             closePopover();
+            badgeMenu.classList.remove('is-open');
         }
     });
 
     // ---- 画 ----
 
-    // 节点名旁的一排小标（同 iOS 的顺序）：回程奖牌、解锁、喵窝、主控指定入口
+    // 节点名旁的一排小标（同 iOS 的顺序）：喵窝 → 主控指定入口 → 信息按钮（回程 + 解锁合成一颗）。主控下发了才有，没有的不画、不留位
     const badge = (kind, name, cls, svg, title) => {
         const btn = E('button', {
             type: 'button', class: 'mx-xbadge ' + cls, 'data-node': name, 'data-kind': kind, title: title, 'aria-label': title,
             click: (ev) => {
                 ev.stopPropagation();
+                badgeMenu.classList.remove('is-open');
                 openPopover(kind, name, ev.currentTarget);
             }
         });
@@ -465,26 +521,45 @@ function renderPage(initial) {
 
     const badges = (name) => {
         const out = [];
-        const x = state.extras.nodes?.[name];
-        if (x?.medal == 'gold' || x?.medal == 'silver') {
-            const gold = x.medal == 'gold';
-            out.push(badge('medal', name, gold ? 'is-gold' : 'is-silver', STAR_SVG,
-                gold ? _('Gold return route — tap for the three carriers') : _('Silver return route — tap for the three carriers')));
-        }
-        if (Array.isArray(x?.unlocks) && x.unlocks.length > 0) {
-            const sum = unlockSummary(x.unlocks);
-            out.push(badge('unlock', name, 'is-' + sum.level, sum.level == 'none' ? LOCK_SVG : UNLOCK_SVG,
-                _('Unlocked %d/%d — tap for details').format(sum.unlocked, sum.total)));
-        }
         if (state.via.has(name)) {
             out.push(badge('mesh', name, 'is-mesh', MESH_SVG, _('Via MeowNest — tap to see the path')));
         }
-        const entry = state.entries.get(name);
+        const entry = state.badgePrefs.entry ? state.entries.get(name) : null;
         if (entry) {
             out.push(E('span', { class: 'mx-nbadge', title: entry }, _('Assigned entry')));
         }
+        const info = nodeInfo(name);
+        if (info) {
+            out.push(badge('info', name, 'is-' + info.tone, SPARKLE_SVG, _('Return routes and unlocks — tap for details')));
+        }
         return out;
     };
+
+    // 「节点小标」下拉：三个开关，点一项就地切换、马上重画（菜单只建一次，工具条重画时原样挪过去，开着的不会被 5 秒的刷新关掉）
+    const badgeMenu = E('div', { class: 'mx-menu', role: 'menu', 'aria-label': _('Node badges') }, [
+        E('div', { class: 'mx-menu__group' }, _('Node badges')),
+        ...BADGE_PREFS.map(([key, title]) => E('button', {
+            type: 'button', class: 'mx-menu__item mx-nodes__badgeopt' + (state.badgePrefs[key] ? ' is-checked' : ''),
+            role: 'menuitemcheckbox', 'aria-checked': state.badgePrefs[key] ? 'true' : 'false',
+            click: (ev) => {
+                const on = !state.badgePrefs[key];
+                state.badgePrefs[key] = on;
+                saveBadgePrefs(state.badgePrefs);
+                ev.currentTarget.classList.toggle('is-checked', on);
+                ev.currentTarget.setAttribute('aria-checked', on ? 'true' : 'false');
+                closePopover();
+                draw();
+            }
+        }, title()))
+    ]);
+    // 点击不拦冒泡：页面上的点击监听顺带把开着的气泡关掉（点在菜单里不会关菜单）
+    const badgeMenuWrap = E('div', { class: 'mx-nodes__badgemenu' }, [
+        E('button', {
+            type: 'button', class: 'cbi-button', 'aria-haspopup': 'menu',
+            click: () => badgeMenu.classList.toggle('is-open')
+        }, _('Node badges')),
+        badgeMenu
+    ]);
 
     const drawBar = () => {
         const modeSeg = E('div', { class: 'mx-seg mx-nodes__mode' + (state.acting ? ' is-disabled' : '') }, MODES.map(([id, title]) => E('button', {
@@ -504,6 +579,7 @@ function renderPage(initial) {
                     E('div', { class: 'mx-nodes__count' }, _('%d groups').format(groups.filter((g) => g != 'GLOBAL').length))
                 ]),
                 E('div', { class: 'mx-nodes__actions' }, [
+                    badgeMenuWrap,
                     E('button', {
                         type: 'button', class: 'cbi-button',
                         click: (ev) => meowx.busy(ev.currentTarget, testAll)
