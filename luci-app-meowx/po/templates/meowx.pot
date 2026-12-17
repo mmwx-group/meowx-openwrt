@@ -1315,6 +1315,51 @@ msgstr ""
 msgid "Changes only apply to reports from this router and are not written back to the panel."
 msgstr ""
 
+msgid "po0 API version"
+msgstr ""
+
+msgid "serviceId, a positive integer"
+msgstr ""
+
+msgid "The serviceId should be a positive integer"
+msgstr ""
+
+msgid "Wrong token or serviceId"
+msgstr ""
+
+msgid "%s (blocked by Cloudflare)"
+msgstr ""
+
+msgid "Not reported: no report address"
+msgstr ""
+
+msgid "Not reported: no serviceId"
+msgstr ""
+
+msgid "Not reported: no token"
+msgstr ""
+
+msgid "v2 whitelists through Cloudflare, which may see a different public IP than the one used to connect to nodes (common on cellular networks), so nodes may stay unreachable after whitelisting."
+msgstr ""
+
+msgid "Choose the API version the po0 dashboard gives you: v1 takes the server address, v2 the serviceId. You can also paste the whole report link."
+msgstr ""
+
+msgid "Invalid link"
+msgstr ""
+
+msgid "A v2 link has to start with https://console.po0.io/"
+msgstr ""
+
+msgid "The serviceId in the link is missing or invalid"
+msgstr ""
+
+msgid "The token or slot in the link is missing or invalid"
+msgstr ""
+
+msgid "The running core does not support v2 yet"
+msgstr ""
+
 msgid "Enter the po0 whitelist server address"
 msgstr ""
 

@@ -1322,6 +1322,51 @@ msgstr "恢复主控配置"
 msgid "Changes only apply to reports from this router and are not written back to the panel."
 msgstr "只改这台路由器上的上报，不回写主控。"
 
+msgid "po0 API version"
+msgstr "接口版本"
+
+msgid "serviceId, a positive integer"
+msgstr "serviceId，正整数"
+
+msgid "The serviceId should be a positive integer"
+msgstr "serviceId 应为正整数"
+
+msgid "Wrong token or serviceId"
+msgstr "token 或 serviceId 不对"
+
+msgid "%s (blocked by Cloudflare)"
+msgstr "%s（被 Cloudflare 拦截）"
+
+msgid "Not reported: no report address"
+msgstr "不上报：缺上报地址"
+
+msgid "Not reported: no serviceId"
+msgstr "不上报：缺 serviceId"
+
+msgid "Not reported: no token"
+msgstr "不上报：缺 token"
+
+msgid "v2 whitelists through Cloudflare, which may see a different public IP than the one used to connect to nodes (common on cellular networks), so nodes may stay unreachable after whitelisting."
+msgstr "v2 经 Cloudflare 加白，它看到的出口可能和连节点时不同（蜂窝网络常见），加白后仍可能连不上。"
+
+msgid "Choose the API version the po0 dashboard gives you: v1 takes the server address, v2 the serviceId. You can also paste the whole report link."
+msgstr "按 po0 后台给的接口版本选：v1 填地址，v2 填 serviceId；也可以直接粘整条上报链接。"
+
+msgid "Invalid link"
+msgstr "链接不合法"
+
+msgid "A v2 link has to start with https://console.po0.io/"
+msgstr "v2 链接只收 https://console.po0.io/ 开头的"
+
+msgid "The serviceId in the link is missing or invalid"
+msgstr "链接里的 serviceId 缺失或不合法"
+
+msgid "The token or slot in the link is missing or invalid"
+msgstr "链接里的 token 或槽位缺失或不合法"
+
+msgid "The running core does not support v2 yet"
+msgstr "正在用的内核还不支持 v2"
+
 msgid "Enter the po0 whitelist server address"
 msgstr "请填写 po0 的加白服务器地址"
 

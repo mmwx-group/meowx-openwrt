@@ -19,6 +19,7 @@ extra_command 'ghproxy_cron' 'Re-test GitHub mirrors (auto mode), reload if the 
 extra_command 'proxy_server_update' 'Resolve the proxy server addresses again and refresh the bypass sets (bypass proxy server address)'
 extra_command 'realtime_apply' 'Hand the panel realtime channels (account / read-only credentials from subscriptions) to the core'
 extra_command 'subscription_changed' 'Core callback: a panel subscription changed, refresh the matching subscriptions (env MEOWX_SUB_BASE / KEY / REV)'
+extra_command 'po0_changed' 'Core callback: the po0 list on the panel may have changed, fetch it again and reload if it did'
 extra_command 'mesh_refresh' 'MeowNest whitelist direct turned on / off: refresh the active panel subscription (or just reload)'
 extra_command 'hot_reload' 'Rebuild the running config and let the running core load it in place (no restart; for local rule changes)'
 extra_command 'restore_tun_route' 'Restore the routes to the TUN device after the core re-created it (called by hotplug)'
@@ -1588,6 +1589,26 @@ panel_report() {
 	fi
 }
 
+# 主控的 po0 加白配置可能变了（主控推来的，内核 30 秒内至多叫一次，见 subscription_changed）：开着 po0 加白才重拉列表；
+# 实际上报的地址变了就重载——直连规则跟上，服务起来时会立刻报一次
+po0_changed() {
+	local before after
+	# 同 panel_report：要联网，别占着 procd 的锁
+	exec 1000>&-
+	[ "$(jsonfilter -i "/etc/meowx/po0.json" -e '@.enabled' 2>/dev/null)" = "true" ] || return 0
+	# 正在跑的那一轮上报拿的是旧列表、还会改写结果文件：等它跑完
+	exec 1001>"/var/lock/meowx_panel_report.lock"
+	flock 1001
+	before="$(po0_report_urls)"
+	/usr/bin/meowx-core panel po0 fetch > /dev/null 2>&1
+	after="$(po0_report_urls)"
+	exec 1001>&-
+	if [ "$before" != "$after" ] && /etc/init.d/meowx running; then
+		log "App" "po0 list changed on the panel, reload."
+		/etc/init.d/meowx reload
+	fi
+}
+
 # 每天一次（只在「自动选最快」时挂）：重测各加速地址；原来选中的已经不可达、新选的又不一样时重载，
 # 否则只更新缓存、下次启动再用（不为换一个更快的地址打断连接）
 # 把主控实时通道交给内核（登录 / 退出主控后也调）
@@ -1625,8 +1646,13 @@ mesh_refresh() {
 # 内核收到主控的订阅变更时调（参数 = 订阅键，环境变量带主控与 rev）：放后台重拉，内核那边不等。
 # 同一个 hook 也报管理员固定的入口自动回退（内核 2026-12 起）：参数是「entry_pin_released」与 JSON（环境变量
 # MEOWX_EVENT=entry_pin_released、MEOWX_EVENT_JSON），不是订阅键、别去刷新订阅——记一行插件日志、提示写进状态文件给首页卡片。
+# 还报主控的 po0 加白配置变了：参数是「po0_changed」（MEOWX_EVENT=po0_changed），同样不是订阅键。
 # 老内核只发订阅变更，照旧
 subscription_changed() {
+	if [ "$1" = "po0_changed" ] || [ "$MEOWX_EVENT" = "po0_changed" ]; then
+		(/etc/init.d/meowx po0_changed > /dev/null 2>&1 &)
+		return 0
+	fi
 	if [ "$1" = "entry_pin_released" ] || [ "$MEOWX_EVENT" = "entry_pin_released" ]; then
 		mkdir -p "$TEMP_DIR"
 		{

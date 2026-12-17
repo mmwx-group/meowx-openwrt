@@ -189,14 +189,14 @@ const callMeowXLastError = rpc.declare({
 const callMeowXPo0 = rpc.declare({
     object: 'luci.meowx',
     method: 'po0',
-    params: ['action', 'address', 'token', 'index', 'note'],
+    params: ['action', 'address', 'token', 'index', 'note', 'service_id'],
     expect: { '': {} }
 });
 
 const callMeowXPo0Panel = rpc.declare({
     object: 'luci.meowx',
     method: 'po0_panel',
-    params: ['action', 'key', 'address', 'token', 'slot', 'enabled'],
+    params: ['action', 'key', 'address', 'token', 'slot', 'enabled', 'version', 'service_id'],
     expect: { '': {} }
 });
 
@@ -388,7 +388,10 @@ function entryChains(entries) {
 function whitelistReason(text) {
     const known = {
         '应答无法解析': _('Unparseable response'),
-        '连不上：超时': _('Connection timed out')
+        '连不上：超时': _('Connection timed out'),
+        'token 或 serviceId 不对': _('Wrong token or serviceId'),
+        'HTTP 401（被 Cloudflare 拦截）': _('%s (blocked by Cloudflare)').format('HTTP 401'),
+        'HTTP 403（被 Cloudflare 拦截）': _('%s (blocked by Cloudflare)').format('HTTP 403')
     };
     return known[text] ?? stripPeriod(text);
 }
@@ -408,9 +411,119 @@ function po0ResultText(r) {
     case 'slotConflict':
         return { text: _('Slot conflict: this IP already holds another slot on this po0. Delete the old slot in the po0 dashboard first.'), cls: 'is-failed' };
     case 'invalidToken':
-        return { text: _('Invalid token'), cls: 'is-failed' };
+        return { text: whitelistReason(r.message) || _('Invalid token'), cls: 'is-failed' };   // v2 带原因，v1 没有
     }
     return { text: _('Failed: %s').format(whitelistReason(r.message) || _('Operation failed')), cls: 'is-failed' };
+}
+
+// ---------- po0 的两个接口版本（规格 miaomiaowuC/Design/po0-v2-clients.md）：v1 填上报地址，v2 填 serviceId ----------
+
+// 粘进来的整条上报链接 → { version, address 或 serviceId, token（不带 @槽位）, slot }；不是链接回 null，是链接但不对回 { error }。
+// v2 只收 https://console.po0.io/…/firewall.php，参数顺序不限、多余的忽略（同 meowx-core 的 po0ParseLink）
+function parsePo0Link(text) {
+    text = String(text ?? '');
+    text = (text.match(/https?:\/\/\S+/i)?.[0] ?? text).trim();   // 框里原来有字、没全选就粘的也认
+    if (!/\/firewall\.php|\/api\/firewall\//.test(text)) {
+        return null;
+    }
+    let url;
+    try {
+        url = new URL(text);
+    } catch (e) {
+        return { error: _('Invalid link') };
+    }
+    const out = {};
+    let token;
+    if (url.pathname.endsWith('/firewall.php')) {
+        if (url.protocol != 'https:' || url.host != 'console.po0.io') {
+            return { error: _('A v2 link has to start with https://console.po0.io/') };
+        }
+        out.version = 'v2';
+        out.serviceId = (url.searchParams.get('serviceId') ?? '').trim();
+        if (!validServiceId(out.serviceId)) {
+            return { error: _('The serviceId in the link is missing or invalid') };
+        }
+        token = url.searchParams.get('token');
+    } else {
+        // 主机照原文取（URL 会去掉缺省端口、改写法），规范化在 meowx-core 里做
+        const m = text.match(/^https?:\/\/([^\/?#@]+)\/api\/firewall\/([^\/?#]+)\/add\/?(?:[?#].*)?$/i);
+        if (!m) {
+            return { error: _('Invalid link') };
+        }
+        out.version = 'v1';
+        out.address = m[1];
+        token = m[2];
+    }
+    const t = String(token ?? '').trim().match(/^(pgnfw_[A-Za-z0-9_-]{4,200})(?:@([0-9]{1,2}))?$/);
+    out.slot = url.searchParams.get('slot') ?? t?.[2] ?? '';
+    if (!t || !/^[0-9]{0,2}$/.test(out.slot)) {
+        return { error: _('The token or slot in the link is missing or invalid') };
+    }
+    out.token = t[1];
+    return out;
+}
+
+function validServiceId(text) {
+    return /^[0-9]{1,16}$/.test(text) && Number(text) > 0 && Number(text) <= Number.MAX_SAFE_INTEGER;
+}
+
+// 列表里这一台的去处：v1 写地址，v2 的主机全都一样、写 serviceId
+function po0Endpoint(server, address) {
+    return server.version == 'v2' ? `v2 · serviceId ${server.service_id ?? '-'}` : address;
+}
+
+// 选中的版本缺地址 / serviceId / token 所以这台不报（不会悄悄换另一个版本）；不缺回空串
+function po0MissingText(missing) {
+    switch (missing) {
+    case 'address': return _('Not reported: no report address');
+    case 'service_id': return _('Not reported: no serviceId');
+    case 'token': return _('Not reported: no token');
+    }
+    return '';
+}
+
+// 地址 / serviceId / token 几个框都认整条上报链接：框里恢复成粘之前的内容，拆出来的交给 onLink 填
+function watchPo0Link(inputs, onLink, fail) {
+    for (const input of inputs) {
+        let typed = input.value;
+        input.addEventListener('input', () => {
+            const link = parsePo0Link(input.value);
+            if (!link) {
+                typed = input.value;
+            } else if (link.error) {
+                fail(link.error);
+            } else {
+                input.value = typed;
+                onLink(link);
+            }
+        });
+    }
+}
+
+// 「接口版本」分段控件：onChange(version) 只在用户点的时候叫；node.value 是当前的，node.select(v) 改选中的
+function po0VersionSegment(value, onChange) {
+    const node = E('div', { class: 'mx-seg mx-po0__version', role: 'radiogroup', 'aria-label': _('po0 API version') });
+    const items = ['v1', 'v2'].map((v) => E('button', {
+        type: 'button',
+        class: 'mx-seg__item',
+        role: 'radio',
+        click: () => { node.select(v); onChange(v); }
+    }, v));
+    node.select = (v) => {
+        node.value = v;
+        items.forEach((item, i) => {
+            const on = ['v1', 'v2'][i] == v;
+            item.classList.toggle('is-active', on);
+            item.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+    };
+    node.append(...items);
+    node.select(value);
+    return node;
+}
+
+function po0V2Hint() {
+    return _('v2 whitelists through Cloudflare, which may see a different public IP than the one used to connect to nodes (common on cellular networks), so nodes may stay unreachable after whitelisting.');
 }
 
 // GGY 一个 token 上一次的结果（老内核没有 kind：按 ok / invalid 推）
@@ -1002,21 +1115,21 @@ return baseclass.extend({
         return callMeowXPanelProfile();
     },
 
-    // po0 加白：opts = { address, token, index, note }，用到哪个给哪个（note 用于 add / note，空 = 没有备注）
+    // po0 加白：opts = { address, serviceId, token, index, note }，用到哪个给哪个（serviceId 用于 add-v2；note 用于 add / add-v2 / note，空 = 没有备注）
     po0: function (action, opts) {
         opts = opts ?? {};
-        return callMeowXPo0(action, opts.address ?? '', opts.token ?? '', opts.index ?? 0, opts.note ?? '');
+        return callMeowXPo0(action, opts.address ?? '', opts.token ?? '', opts.index ?? 0, opts.note ?? '', opts.serviceId ?? '');
     },
 
     po0Status: function () {
-        return L.resolveDefault(callMeowXPo0('status', '', '', 0, ''), { success: false, enabled: false, custom: [], panel: [] });
+        return L.resolveDefault(callMeowXPo0('status', '', '', 0, '', ''), { success: false, enabled: false, custom: [], panel: [] });
     },
 
     // 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set / reset。
-    // fields = { address, token, slot, enabled }：没给的字段不传（保持当前有效值，行上的开关只给 enabled）；token 留空 = 不改；slot 为 '' = 不带槽位
+    // fields = { version, address, serviceId, token, slot, enabled }：没给的字段不传（保持当前有效值，行上的开关只给 enabled）；token 留空 = 不改；slot 为 '' = 不带槽位
     po0Panel: function (action, key, fields) {
         fields = fields ?? {};
-        return callMeowXPo0Panel(action, key, fields.address, fields.token, fields.slot, fields.enabled);
+        return callMeowXPo0Panel(action, key, fields.address, fields.token, fields.slot, fields.enabled, fields.version, fields.serviceId);
     },
 
     // GGY 加白：opts = { token, index, note }
@@ -1485,13 +1598,14 @@ return baseclass.extend({
 
     // po0 加白卡（同客户端「流量控制 → po0 加白」+「自定义 po0 服务器」）：开关、主控登记的列表、自己添加的列表。
     // 每台 po0 一行显示上一次上报的结果，「槽位」点开气泡看这台 po0 的白名单（规格 po0-ggy-results.md）；自己添加的可写备注。
-    // 主控登记的每台可在本机修改（地址 / token / 槽位 / 开关，规格 po0-panel-override.md）：行上有开关与「编辑」，改过的标「已修改」、
+    // 主控登记的每台可在本机修改（接口版本 / 地址 / serviceId / token / 槽位 / 开关，规格 po0-panel-override.md）：行上有开关与「编辑」，改过的标「已修改」、
     // 关掉的整行变灰标「已关闭」；只改这台路由器上的上报，不回写主控。
     // 每次操作后用回包原地重画这张卡；token 只显示脱敏写法，完整值只在路由器上
     renderPo0Card: function (po0, loggedIn) {
         const card = E('div', { class: 'mx-account mx-po0' });
         let editing = -1;   // 正在改备注的自定义条目序号
         let panelEditing = null;   // 正在编辑的主控登记条目的键
+        let addVersion = 'v1';   // 添加表单选的接口版本（重画后留着）
         let current = po0 ?? {};
         // 打开开关 / 添加 / 改了主控登记的一台之后路由器在后台上报：过一会儿再取两次状态，把结果补上（正在编辑时不打断）
         const idle = () => editing < 0 && panelEditing == null;
@@ -1523,11 +1637,11 @@ return baseclass.extend({
                     }
                     editing = -1;
                     draw(res);
-                    if (action == 'add') {
+                    if (action == 'add' || action == 'add-v2') {
                         refreshLater();
                     }
                 }));
-            // 主控登记的一台：set / reset。回包带 report_now（地址 / token / 槽位变了或重新启用）时路由器在后台报了一次，过一会儿补结果
+            // 主控登记的一台：set / reset。回包带 report_now（实际上报的地址变了或重新启用）时路由器在后台报了一次，过一会儿补结果
             const actPanel = (action, key, fields) => this.po0Panel(action, key, fields).then((res) => {
                 if (res?.success) {
                     panelEditing = null;
@@ -1571,7 +1685,10 @@ return baseclass.extend({
             ];
 
             // 开着时每台一行结果 +「槽位」气泡；关着时不报，只列条目
-            const status = (result) => state.enabled ? [whitelistResultLine(result, po0ResultText)] : [];
+            const status = (server) => {
+                const missing = po0MissingText(server.missing);
+                return !state.enabled ? [] : [missing ? E('div', { class: 'mx-ggy__result is-warn' }, missing) : whitelistResultLine(server.result, po0ResultText)];
+            };
             const slots = (title, result) => state.enabled ? renderPo0Slots(title, result) : '';
 
             if (state.enabled) {
@@ -1583,7 +1700,8 @@ return baseclass.extend({
                     children.push(E('div', { class: 'mx-po0__empty' }, _('No po0 servers for this account.')));
                 } else {
                     children.push(E('div', { class: 'mx-po0__list' }, panel.map((server) => {
-                        const title = server.name || server.host;
+                        const endpoint = po0Endpoint(server, server.host || '-');
+                        const title = server.name || endpoint;
                         if (server.key && server.key == panelEditing) {
                             return this.renderPo0PanelEditor(server,
                                 (fields) => actPanel('set', server.key, fields),
@@ -1602,8 +1720,8 @@ return baseclass.extend({
                         const row = [
                             E('div', { class: 'mx-po0__main' }, [
                                 E('div', { class: 'mx-po0__headline' }, [E('div', { class: 'mx-po0__addr' }, title)].concat(flags)),
-                                server.name ? E('div', { class: 'mx-po0__token' }, server.host) : ''
-                            ].concat(off ? [] : status(server.result))),
+                                server.name ? E('div', { class: 'mx-po0__token' }, endpoint) : ''
+                            ].concat(off ? [] : status(server))),
                             off ? '' : slots(title, server.result)
                         ];
                         // 老内核 / 还没重取过列表的老条目没有键：只能看
@@ -1638,9 +1756,10 @@ return baseclass.extend({
             children.push(E('div', { class: 'mx-po0__group' }, _('Custom po0 servers (%d)').format(custom.length)));
             if (custom.length > 0) {
                 children.push(E('div', { class: 'mx-po0__list' }, custom.map((server, i) => {
-                    const title = server.note || server.address;
+                    const endpoint = po0Endpoint(server, server.address);
+                    const title = server.note || endpoint;
                     if (editing == i) {
-                        return this.renderNoteEditor(server.note, server.address + ' · ' + server.token,
+                        return this.renderNoteEditor(server.note, endpoint + ' · ' + server.token,
                             (button, note) => act(button, 'note', { index: i, note: note }),
                             () => { editing = -1; draw(state); });
                     }
@@ -1648,9 +1767,9 @@ return baseclass.extend({
                         E('div', { class: 'mx-po0__main' }, [
                             server.note
                                 ? E('div', { class: 'mx-po0__name' }, server.note)
-                                : E('div', { class: 'mx-po0__addr' }, server.address),
-                            E('div', { class: 'mx-po0__token' }, server.note ? `${server.address} · ${server.token}` : server.token)
-                        ].concat(status(server.result))),
+                                : E('div', { class: 'mx-po0__addr' }, endpoint),
+                            E('div', { class: 'mx-po0__token' }, server.note ? `${endpoint} · ${server.token}` : server.token)
+                        ].concat(status(server))),
                         slots(title, server.result),
                         E('button', {
                             type: 'button',
@@ -1670,27 +1789,53 @@ return baseclass.extend({
             }
 
             const address = E('input', { type: 'text', class: 'mx-quickadd__input', placeholder: _('Whitelist server address: IP or domain, port optional'), autocomplete: 'off', spellcheck: 'false' });
+            const serviceId = E('input', { type: 'text', class: 'mx-quickadd__input', placeholder: _('serviceId, a positive integer'), autocomplete: 'off', spellcheck: 'false' });
             const token = E('input', { type: 'password', class: 'mx-quickadd__input', placeholder: _('Token, starts with pgnfw_ (@slot optional)'), autocomplete: 'new-password' });
             const note = E('input', { type: 'text', class: 'mx-quickadd__input', placeholder: _('Note (optional)'), maxlength: 40, autocomplete: 'off' });
             const add = E('button', {
                 type: 'button',
                 class: 'cbi-button cbi-button-action',
                 click: (ev) => {
-                    const a = address.value.trim(), t = token.value.trim();
-                    address.classList.toggle('is-invalid', !a);
+                    const v2 = version.value == 'v2';
+                    const a = address.value.trim(), id = serviceId.value.trim(), t = token.value.trim();
+                    address.classList.toggle('is-invalid', !v2 && !a);
+                    serviceId.classList.toggle('is-invalid', v2 && !validServiceId(id));
                     token.classList.toggle('is-invalid', !/^pgnfw_[A-Za-z0-9_-]{4,200}(@[0-9]{1,2})?$/.test(t));
-                    if (!a || token.classList.contains('is-invalid')) {
-                        error.textContent = !a ? _('Enter the po0 whitelist server address') : _('The token should be the whole string starting with pgnfw_, @slot optional');
-                        error.hidden = false;
-                        return;
+                    if (v2 ? !validServiceId(id) : !a) {
+                        return fail({ error: v2 ? _('The serviceId should be a positive integer') : _('Enter the po0 whitelist server address') });
                     }
-                    return act(ev.currentTarget, 'add', { address: a, token: t, note: note.value.trim() });
+                    if (token.classList.contains('is-invalid')) {
+                        return fail({ error: _('The token should be the whole string starting with pgnfw_, @slot optional') });
+                    }
+                    return act(ev.currentTarget, v2 ? 'add-v2' : 'add', { address: v2 ? '' : a, serviceId: v2 ? id : '', token: t, note: note.value.trim() });
                 }
             }, _('Add'));
             token.addEventListener('keydown', (ev) => { if (ev.key == 'Enter') add.click(); });
             note.addEventListener('keydown', (ev) => { if (ev.key == 'Enter') add.click(); });
-            children.push(E('div', { class: 'mx-quickadd mx-po0__add' }, [address, token, note, add]));
+            const v2Hint = E('div', { class: 'mx-po0__note' }, po0V2Hint());
+            const showVersion = (v) => {
+                addVersion = v;
+                address.hidden = v == 'v2';
+                serviceId.hidden = v2Hint.hidden = v != 'v2';
+            };
+            const version = po0VersionSegment(addVersion, showVersion);
+            showVersion(addVersion);
+            // 粘整条上报链接：拆开填好，并切到对应的版本
+            watchPo0Link([address, serviceId, token], (link) => {
+                error.hidden = true;
+                if (link.version == 'v2') {
+                    serviceId.value = link.serviceId;
+                } else {
+                    address.value = link.address;
+                }
+                token.value = link.token + (link.slot != '' ? '@' + link.slot : '');
+                version.select(link.version);
+                showVersion(link.version);
+            }, (text) => fail({ error: text }));
+            children.push(E('div', { class: 'mx-quickadd mx-po0__add' }, [version, address, serviceId, token, note, add]));
             children.push(error);
+            children.push(v2Hint);
+            children.push(E('div', { class: 'mx-po0__note' }, _('Choose the API version the po0 dashboard gives you: v1 takes the server address, v2 the serviceId. You can also paste the whole report link.')));
             children.push(E('div', { class: 'mx-po0__note' }, _('Fill in the po0 whitelist server address (IP or domain, port optional, e.g. 1.2.3.4 or fw.example.com:8443); it is not necessarily the node address. Copy the token from the po0 dashboard.')));
             card.replaceChildren(...children);
         };
@@ -1698,7 +1843,8 @@ return baseclass.extend({
         return card;
     },
 
-    // 编辑主控登记的一台 po0（规格 po0-panel-override.md §4）：地址 / token（密码框）/ 槽位 /「启用」，每栏下面写主控给的原值（token 脱敏）。
+    // 编辑主控登记的一台 po0（规格 po0-panel-override.md §4、po0-v2-clients.md §4）：接口版本、地址（v1）或 serviceId（v2）/ token（密码框）/
+    // 槽位 /「启用」，每栏下面写主控给的原值（token 脱敏）。切来切去另一种填的值留着，保存时一起交（不合法就不交）。老内核的状态里没有 version：只有 v1。
     // 预填当前的有效值；token 框留空 = 不改（界面拿不到完整 token），槽位留空 = 不带槽位；与主控相同的值不记成修改（meowx-core 里比）。
     // 校验不过就地提示、不保存；有本机修改时底部有「恢复主控配置」。onSave(fields) / onReset() 回 meowx-core 的回包，成功时由卡片重画
     renderPo0PanelEditor: function (server, onSave, onReset, onCancel) {
@@ -1711,6 +1857,8 @@ return baseclass.extend({
         const currentToken = String(server.token ?? '').replace(/@[0-9]+$/, '');
         const address = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.host ?? '', autocomplete: 'off', spellcheck: 'false',
             placeholder: _('Whitelist server address: IP or domain, port optional'), 'aria-label': _('po0 whitelist address') });
+        const serviceId = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.service_id != null ? String(server.service_id) : '',
+            autocomplete: 'off', spellcheck: 'false', placeholder: _('serviceId, a positive integer'), 'aria-label': 'serviceId' });
         const token = E('input', { type: 'password', class: 'mx-quickadd__input', autocomplete: 'new-password', 'aria-label': _('po0 token'),
             placeholder: currentToken ? _('Leave empty to keep %s').format(currentToken) : _('Token, starts with pgnfw_') });
         const slot = E('input', { type: 'text', class: 'mx-quickadd__input', inputmode: 'numeric', maxlength: 2, autocomplete: 'off',
@@ -1726,14 +1874,20 @@ return baseclass.extend({
             type: 'button',
             class: 'cbi-button cbi-button-action',
             click: (ev) => {
-                const a = address.value.trim(), t = token.value.trim(), s = slot.value.trim();
+                const v2 = version.value == 'v2';
+                const a = address.value.trim(), id = serviceId.value.trim(), t = token.value.trim(), s = slot.value.trim();
                 const badAddress = !/^[\[\]A-Za-z0-9.:\/_-]{1,255}$/.test(a);
+                const badServiceId = !validServiceId(id);
                 const badToken = t != '' && !/^pgnfw_[A-Za-z0-9_-]{4,200}$/.test(t);
                 const badSlot = !/^[0-9]{0,2}$/.test(s);
-                address.classList.toggle('is-invalid', badAddress);
+                address.classList.toggle('is-invalid', !v2 && badAddress);
+                serviceId.classList.toggle('is-invalid', v2 && badServiceId);
                 token.classList.toggle('is-invalid', badToken);
                 slot.classList.toggle('is-invalid', badSlot);
-                if (badAddress) {
+                if (v2 && badServiceId) {
+                    return fail(_('The serviceId should be a positive integer'));
+                }
+                if (!v2 && badAddress) {
                     return fail(a ? _('Invalid address: fill in an IP or domain, port optional') : _('Enter the po0 whitelist server address'));
                 }
                 if (badToken) {
@@ -1743,14 +1897,49 @@ return baseclass.extend({
                     return fail(_('The slot is a whole number from 0 to 99; leave it empty for no slot'));
                 }
                 error.hidden = true;
-                return this.busy(ev.currentTarget, () => onSave({ address: a, token: t, slot: s, enabled: enabled.checked }).then((res) => {
+                const fields = { token: t, slot: s, enabled: enabled.checked };
+                if (!badAddress) {
+                    fields.address = a;
+                }
+                if (server.version) {
+                    fields.version = version.value;
+                    if (!badServiceId) {
+                        fields.serviceId = id;
+                    }
+                }
+                return this.busy(ev.currentTarget, () => onSave(fields).then((res) => {
                     if (!res?.success) {
                         fail(res?.error);
                     }
                 }, (err) => fail(String(err?.message ?? err))));
             }
         }, _('Save'));
-        for (const input of [address, token, slot]) {
+        const addressField = field(_('po0 whitelist address'), address, origin.address || '-');
+        const serviceIdField = field('serviceId', serviceId, origin.service_id != null ? String(origin.service_id) : '-');
+        const v2Hint = E('div', { class: 'mx-po0__token mx-po0edit__hint' }, po0V2Hint());
+        const showVersion = (v) => {
+            addressField.hidden = v == 'v2';
+            serviceIdField.hidden = v2Hint.hidden = v != 'v2';
+        };
+        const version = po0VersionSegment(server.version ?? 'v1', showVersion);
+        showVersion(version.value);
+        // 粘整条上报链接：拆开填好，并切到对应的版本
+        watchPo0Link([address, serviceId, token], (link) => {
+            if (link.version == 'v2' && !server.version) {
+                return fail(_('The running core does not support v2 yet'));
+            }
+            error.hidden = true;
+            if (link.version == 'v2') {
+                serviceId.value = link.serviceId;
+            } else {
+                address.value = link.address;
+            }
+            token.value = link.token;
+            slot.value = link.slot;
+            version.select(link.version);
+            showVersion(link.version);
+        }, fail);
+        for (const input of [address, serviceId, token, slot]) {
             input.addEventListener('keydown', (ev) => {
                 if (ev.key == 'Enter') {
                     ev.preventDefault();
@@ -1772,16 +1961,21 @@ return baseclass.extend({
                 }, (err) => fail(String(err?.message ?? err))))
             }, _('Restore panel settings')));
         }
-        requestAnimationFrame(() => address.focus());
+        requestAnimationFrame(() => (version.value == 'v2' ? serviceId : address).focus());
         return E('div', { class: 'mx-po0__row mx-po0__row--edit mx-po0edit' }, [
             E('div', { class: 'mx-po0__main' }, [
-                E('div', { class: 'mx-po0__addr' }, server.name || server.host),
+                E('div', { class: 'mx-po0__addr' }, server.name || po0Endpoint(server, server.host || '-')),
                 E('div', { class: 'mx-po0__token' }, _('Changes only apply to reports from this router and are not written back to the panel.')),
+                server.version ? E('div', { class: 'mx-po0edit__version' }, [
+                    field(_('po0 API version'), version, origin.version || 'v1')
+                ]) : '',
                 E('div', { class: 'mx-po0edit__fields' }, [
-                    field(_('po0 whitelist address'), address, origin.address || '-'),
+                    addressField,
+                    serviceIdField,
                     field(_('po0 token'), token, origin.token || '-'),
                     field(_('po0 slot'), slot, origin.slot != null ? String(origin.slot) : _('No slot'))
                 ]),
+                v2Hint,
                 E('label', { class: 'mx-po0edit__enable' }, [enabled, E('span', {}, _('Report this po0 server'))]),
                 error,
                 E('div', { class: 'mx-po0edit__actions' }, actions)

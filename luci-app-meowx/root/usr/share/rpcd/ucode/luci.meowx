@@ -778,20 +778,24 @@ const methods = {
 			return panel_cmd('subscriptions');
 		}
 	},
-	// po0 加白（同客户端「po0 加白」）：action = status / enable / disable / fetch / add(address, token, note) / note(index, note) /
-	// remove(index)。token 完整值只留在路由器上，回给界面的都是脱敏写法；每台的上一次结果由 meowx-core 的 status 带回。
+	// po0 加白（同客户端「po0 加白」）：action = status / enable / disable / fetch / add(address, token, note) /
+	// add-v2(service_id, token, note) / note(index, note) / remove(index)。token 完整值只留在路由器上，回给界面的都是脱敏写法；每台的上一次结果由 meowx-core 的 status 带回。
 	// 改备注只改本机存的备注：不重载、不重挂定时任务、不上报
 	po0: {
-		args: { action: 'action', address: 'address', token: 'token', index: 0, note: 'note' },
+		args: { action: 'action', address: 'address', token: 'token', index: 0, note: 'note', service_id: 'service_id' },
 		call: function(req) {
 			const action = req.args?.action ?? 'status';
 			let args;
-			if (action == 'add') {
-				const address = trim(req.args?.address ?? '');
+			if (action == 'add' || action == 'add-v2') {
+				// v1 给地址、v2 给 serviceId（整条上报链接由界面拆好再传）
+				const target = trim((action == 'add' ? req.args?.address : req.args?.service_id) ?? '');
 				const token = trim(req.args?.token ?? '');
 				// 只放行地址里可能出现的字符（规范化在 meowx-core 里做）；POSIX 方括号里 ] 要放第一个
-				if (!match(address, /^[][A-Za-z0-9.:\/_-]{1,255}$/)) {
+				if (action == 'add' && !match(target, /^[][A-Za-z0-9.:\/_-]{1,255}$/)) {
 					return { success: false, error: 'invalid address' };
+				}
+				if (action == 'add-v2' && !match(target, /^[0-9]{1,16}$/)) {
+					return { success: false, error: 'invalid service_id' };
 				}
 				if (!match(token, /^pgnfw_[A-Za-z0-9_-]{4,200}(@[0-9]{1,2})?$/)) {
 					return { success: false, error: 'invalid token' };
@@ -800,7 +804,7 @@ const methods = {
 				if (note == null) {
 					return { success: false, error: 'invalid note' };
 				}
-				args = `po0 add ${shell_quote(address)} ${shell_quote(token)}` + (note != '' ? ` ${shell_quote(note)}` : '');
+				args = `po0 ${action} ${shell_quote(target)} ${shell_quote(token)}` + (note != '' ? ` ${shell_quote(note)}` : '');
 			} else if (action == 'note') {
 				const note = note_arg(req.args?.note);
 				if (note == null) {
@@ -822,12 +826,12 @@ const methods = {
 			return res;
 		}
 	},
-	// 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set(key, address?, token?, slot?, enabled?) /
-	// reset(key)。只改这台路由器上的上报，不回写主控。没传的字段保持当前有效值（行上的开关只传 enabled）；token 留空 = 不改
+	// 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set(key, version?, address?,
+	// service_id?, token?, slot?, enabled?) / reset(key)。只改这台路由器上的上报，不回写主控。没传的字段保持当前有效值（行上的开关只传 enabled）；token 留空 = 不改
 	// （界面只有脱敏写法），slot 为空串 = 不带槽位。实际上报的地址变了、服务又跑着就重载（直连规则写在配置里）；
-	// meowx-core 回 report_now（地址 / token / 槽位变了或重新启用）时在后台立刻报一次（同新增自定义 po0）
+	// meowx-core 回 report_now（版本 / 地址 / serviceId / token / 槽位变了或重新启用）时在后台立刻报一次（同新增自定义 po0）
 	po0_panel: {
-		args: { action: 'action', key: 'key', address: 'address', token: 'token', slot: 'slot', enabled: false },
+		args: { action: 'action', key: 'key', address: 'address', token: 'token', slot: 'slot', enabled: false, version: 'version', service_id: 'service_id' },
 		call: function(req) {
 			const action = req.args?.action;
 			const key = req.args?.key ?? '';
@@ -841,6 +845,19 @@ const methods = {
 				args = `po0 panel-reset ${shell_quote(key)}`;
 			} else if (action == 'set') {
 				args = `po0 panel-set ${shell_quote(key)}`;
+				if (req.args?.version != null) {
+					if (!match(req.args.version, /^v[12]$/)) {
+						return { success: false, error: 'invalid version' };
+					}
+					args += ` version=${req.args.version}`;
+				}
+				if (req.args?.service_id != null) {
+					const service_id = trim(req.args.service_id);
+					if (!match(service_id, /^[0-9]{1,16}$/)) {
+						return { success: false, error: 'invalid service_id' };
+					}
+					args += ` service_id=${service_id}`;
+				}
 				if (req.args?.address != null) {
 					// 只放行地址里可能出现的字符（规范化在 meowx-core 里做）；POSIX 方括号里 ] 要放第一个
 					const address = trim(req.args.address);

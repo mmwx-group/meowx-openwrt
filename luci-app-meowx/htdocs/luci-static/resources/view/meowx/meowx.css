@@ -1201,6 +1201,19 @@ body.mx-dark {
     margin-top: 12px;
 }
 
+/* po0 接口版本 v1 / v2：只显示选中版本用到的那一栏 */
+#view#view .mx-po0__version {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+#view#view .mx-po0 .mx-quickadd__input[hidden],
+#view#view .mx-po0 .mx-po0edit__field[hidden],
+#view#view .mx-po0 .mx-po0__note[hidden],
+#view#view .mx-po0 .mx-po0edit__hint[hidden] {
+    display: none;
+}
+
 /* GGY 加白卡：沿用 po0 卡的样式，token 下面一行是上一次的结果 */
 #view#view .mx-ggy__result {
     overflow: hidden;
@@ -1283,6 +1296,18 @@ body.mx-dark {
     grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
     gap: 10px;
     margin-top: 10px;
+}
+
+#view#view .mx-po0edit__version {
+    margin-top: 10px;
+    justify-self: start;
+    max-width: 220px;
+}
+
+#view#view .mx-po0edit__hint {
+    margin-top: 8px;
+    font-family: inherit;
+    white-space: normal;
 }
 
 #view#view .mx-po0edit__field {
