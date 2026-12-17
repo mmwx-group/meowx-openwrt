@@ -676,6 +676,9 @@ service_started() {
 	dnsmasq_attach
 	# 主控实时通道（入口即时切换 + 订阅自动更新）：内核每次起来都要重新交给它，放后台等控制接口就绪，不拖住启动
 	(ucode -S "$REALTIME_CLI" apply > /dev/null 2>&1 &)
+	# 节点延迟：内核重启后历史是空的，自动给全部节点测一次，节点页打开就有数字。同样放后台，
+	# 先放掉 procd 锁（1000 号描述符）：几百个节点要测一阵，拿着锁的话这期间停止 / 重启会被卡住
+	(exec 1000>&-; ucode -S "$LATENCY_CLI" > /dev/null 2>&1 &)
 	# load config
 	config_load meowx
 	# check if proxy enabled
