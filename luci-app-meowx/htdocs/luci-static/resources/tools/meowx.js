@@ -189,7 +189,7 @@ const callMeowXLastError = rpc.declare({
 const callMeowXPo0 = rpc.declare({
     object: 'luci.meowx',
     method: 'po0',
-    params: ['action', 'address', 'token', 'index', 'note', 'service_id'],
+    params: ['action', 'address', 'token', 'index', 'note', 'service_id', 'slot', 'version'],
     expect: { '': {} }
 });
 
@@ -1118,11 +1118,11 @@ return baseclass.extend({
     // po0 加白：opts = { address, serviceId, token, index, note }，用到哪个给哪个（serviceId 用于 add-v2；note 用于 add / add-v2 / note，空 = 没有备注）
     po0: function (action, opts) {
         opts = opts ?? {};
-        return callMeowXPo0(action, opts.address ?? '', opts.token ?? '', opts.index ?? 0, opts.note ?? '', opts.serviceId ?? '');
+        return callMeowXPo0(action, opts.address ?? '', opts.token ?? '', opts.index ?? 0, opts.note ?? '', opts.serviceId ?? '', opts.slot ?? '', opts.version ?? 'v1');
     },
 
     po0Status: function () {
-        return L.resolveDefault(callMeowXPo0('status', '', '', 0, '', ''), { success: false, enabled: false, custom: [], panel: [] });
+        return L.resolveDefault(callMeowXPo0('status', '', '', 0, '', '', '', ''), { success: false, enabled: false, custom: [], panel: [] });
     },
 
     // 主控登记的 po0 在本机修改（规格 miaomiaowuC/Design/po0-panel-override.md）：action = set / reset。
@@ -1759,8 +1759,19 @@ return baseclass.extend({
                     const endpoint = po0Endpoint(server, server.address);
                     const title = server.note || endpoint;
                     if (editing == i) {
-                        return this.renderNoteEditor(server.note, endpoint + ' · ' + server.token,
-                            (button, note) => act(button, 'note', { index: i, note: note }),
+                        // 同主控登记的那种编辑框，多一栏备注、没有「启用」与「恢复」；token 留空 = 不改，槽位单独一栏
+                        return this.renderPo0PanelEditor(server,
+                            (fields) => this.po0('edit', Object.assign({ index: i }, fields)).then((res) => {
+                                if (res?.success) {
+                                    editing = -1;
+                                    draw(res);
+                                    if (res.report_now) {
+                                        refreshLater();
+                                    }
+                                }
+                                return res;
+                            }),
+                            null,
                             () => { editing = -1; draw(state); });
                     }
                     return E('div', { class: 'mx-po0__row' }, [
@@ -1775,7 +1786,7 @@ return baseclass.extend({
                             type: 'button',
                             class: 'cbi-button',
                             click: () => { editing = i; draw(state); }
-                        }, _('Note')),
+                        }, _('Edit')),
                         E('button', {
                             type: 'button',
                             class: 'cbi-button cbi-button-negative',
@@ -1846,8 +1857,10 @@ return baseclass.extend({
     // 编辑主控登记的一台 po0（规格 po0-panel-override.md §4、po0-v2-clients.md §4）：接口版本、地址（v1）或 serviceId（v2）/ token（密码框）/
     // 槽位 /「启用」，每栏下面写主控给的原值（token 脱敏）。切来切去另一种填的值留着，保存时一起交（不合法就不交）。老内核的状态里没有 version：只有 v1。
     // 预填当前的有效值；token 框留空 = 不改（界面拿不到完整 token），槽位留空 = 不带槽位；与主控相同的值不记成修改（meowx-core 里比）。
-    // 校验不过就地提示、不保存；有本机修改时底部有「恢复主控配置」。onSave(fields) / onReset() 回 meowx-core 的回包，成功时由卡片重画
+    // 校验不过就地提示、不保存；有本机修改时底部有「恢复主控配置」。onSave(fields) / onReset() 回 meowx-core 的回包，成功时由卡片重画。
+    // onReset 为 null = 改自己添加的一条（po0 edit）：不写主控原值、没有「启用」与「恢复」，多一栏备注
     renderPo0PanelEditor: function (server, onSave, onReset, onCancel) {
+        const custom = onReset == null;
         const origin = server.origin ?? {};
         const error = E('div', { class: 'mx-account__error', hidden: '' });
         const fail = (text) => {
@@ -1855,7 +1868,7 @@ return baseclass.extend({
             error.hidden = false;
         };
         const currentToken = String(server.token ?? '').replace(/@[0-9]+$/, '');
-        const address = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.host ?? '', autocomplete: 'off', spellcheck: 'false',
+        const address = E('input', { type: 'text', class: 'mx-quickadd__input', value: (custom ? server.address : server.host) ?? '', autocomplete: 'off', spellcheck: 'false',
             placeholder: _('Whitelist server address: IP or domain, port optional'), 'aria-label': _('po0 whitelist address') });
         const serviceId = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.service_id != null ? String(server.service_id) : '',
             autocomplete: 'off', spellcheck: 'false', placeholder: _('serviceId, a positive integer'), 'aria-label': 'serviceId' });
@@ -1863,12 +1876,14 @@ return baseclass.extend({
             placeholder: currentToken ? _('Leave empty to keep %s').format(currentToken) : _('Token, starts with pgnfw_') });
         const slot = E('input', { type: 'text', class: 'mx-quickadd__input', inputmode: 'numeric', maxlength: 2, autocomplete: 'off',
             value: server.slot != null ? String(server.slot) : '', placeholder: _('Empty = no slot'), 'aria-label': _('po0 slot') });
+        const note = E('input', { type: 'text', class: 'mx-quickadd__input', value: server.note ?? '', placeholder: _('Note (optional)'), maxlength: 40,
+            autocomplete: 'off', 'aria-label': _('Note (optional)') });
         const enabled = E('input', { type: 'checkbox', 'aria-label': _('Report this po0 server') });
         enabled.checked = server.enabled !== false;
         const field = (label, input, originText) => E('div', { class: 'mx-po0edit__field' }, [
             E('div', { class: 'mx-po0edit__label' }, label),
             input,
-            E('div', { class: 'mx-po0edit__origin' }, _('Panel value: %s').format(originText))
+            custom ? '' : E('div', { class: 'mx-po0edit__origin' }, _('Panel value: %s').format(originText))
         ]);
         const save = E('button', {
             type: 'button',
@@ -1897,7 +1912,7 @@ return baseclass.extend({
                     return fail(_('The slot is a whole number from 0 to 99; leave it empty for no slot'));
                 }
                 error.hidden = true;
-                const fields = { token: t, slot: s, enabled: enabled.checked };
+                const fields = custom ? { token: t, slot: s, note: note.value.trim() } : { token: t, slot: s, enabled: enabled.checked };
                 if (!badAddress) {
                     fields.address = a;
                 }
@@ -1939,7 +1954,7 @@ return baseclass.extend({
             version.select(link.version);
             showVersion(link.version);
         }, fail);
-        for (const input of [address, serviceId, token, slot]) {
+        for (const input of [address, serviceId, token, slot, note]) {
             input.addEventListener('keydown', (ev) => {
                 if (ev.key == 'Enter') {
                     ev.preventDefault();
@@ -1950,7 +1965,7 @@ return baseclass.extend({
             });
         }
         const actions = [save, E('button', { type: 'button', class: 'cbi-button', click: onCancel }, _('Cancel'))];
-        if (server.override) {
+        if (!custom && server.override) {
             actions.push(E('button', {
                 type: 'button',
                 class: 'cbi-button cbi-button-negative mx-po0edit__reset',
@@ -1964,8 +1979,10 @@ return baseclass.extend({
         requestAnimationFrame(() => (version.value == 'v2' ? serviceId : address).focus());
         return E('div', { class: 'mx-po0__row mx-po0__row--edit mx-po0edit' }, [
             E('div', { class: 'mx-po0__main' }, [
-                E('div', { class: 'mx-po0__addr' }, server.name || po0Endpoint(server, server.host || '-')),
-                E('div', { class: 'mx-po0__token' }, _('Changes only apply to reports from this router and are not written back to the panel.')),
+                E('div', { class: 'mx-po0__addr' }, custom
+                    ? server.note || po0Endpoint(server, server.address || '-')
+                    : server.name || po0Endpoint(server, server.host || '-')),
+                custom ? '' : E('div', { class: 'mx-po0__token' }, _('Changes only apply to reports from this router and are not written back to the panel.')),
                 server.version ? E('div', { class: 'mx-po0edit__version' }, [
                     field(_('po0 API version'), version, origin.version || 'v1')
                 ]) : '',
@@ -1975,8 +1992,9 @@ return baseclass.extend({
                     field(_('po0 token'), token, origin.token || '-'),
                     field(_('po0 slot'), slot, origin.slot != null ? String(origin.slot) : _('No slot'))
                 ]),
+                custom ? E('div', { class: 'mx-po0edit__fields' }, [field(_('Note (optional)'), note)]) : '',
                 v2Hint,
-                E('label', { class: 'mx-po0edit__enable' }, [enabled, E('span', {}, _('Report this po0 server'))]),
+                custom ? '' : E('label', { class: 'mx-po0edit__enable' }, [enabled, E('span', {}, _('Report this po0 server'))]),
                 error,
                 E('div', { class: 'mx-po0edit__actions' }, actions)
             ])
