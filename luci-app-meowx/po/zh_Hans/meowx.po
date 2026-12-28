@@ -3010,3 +3010,30 @@ msgstr "回程"
 
 msgid "Return routes and unlocks — tap for details"
 msgstr "回程与解锁 · 点开看详情"
+
+msgid "Mkcloud IP whitelist"
+msgstr "Mkcloud IP 白名单"
+
+msgid "Check the product ID, API Key and core version."
+msgstr "请检查产品编号、API Key 和内核版本。"
+
+msgid "hosting_id or product API URL"
+msgstr "hosting_id 或产品 API 地址"
+
+msgid "Checks direct public IPv4 on start, WAN changes and every 10 minutes. Adding it switches to IP mode and removes the oldest rule, including manual subnets, when full."
+msgstr "开启后，启动、WAN 网络变化和每 10 分钟检查直连公网 IPv4。添加会切换为 IP 模式，满额时移除最早的规则（含手动添加的网段）。"
+
+msgid "Added %s"
+msgstr "已添加 %s"
+
+msgid " (removed %s)"
+msgstr "（已移除 %s）"
+
+msgid "Not yet reported"
+msgstr "尚未上报"
+
+msgid "Remove from this device"
+msgstr "从本机移除"
+
+msgid "Whitelist now"
+msgstr "立即加白"

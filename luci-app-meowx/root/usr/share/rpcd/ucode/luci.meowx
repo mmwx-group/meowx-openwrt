@@ -977,6 +977,39 @@ const methods = {
 	// AkileCDN 白名单（同客户端「AkileCDN 白名单」）：action = status / enable / disable / setkey(key) / clearkey / nodes /
 	// rules(port) / add(rule_id, port, name, label) / remove(index)。打开开关、换 Key、开着时添加，由 meowx-core 当场查出口 IP 并写一次
 	// 再回状态；改了之后重挂白名单上报的定时任务（删除、关掉不报）。完整 Key 只留在路由器上，回给界面的都是脱敏写法
+	mkcloud: {
+		args: { action: 'action', hosting_id: '', key: '' },
+		call: function(req) {
+			const action = req.args?.action ?? 'status';
+			const id = trim(req.args?.hosting_id ?? '');
+			let res;
+			if ((action == 'set' || action == 'remove') && !match(id, /^[1-9][0-9]{0,17}$/)) {
+				return { success: false, error: 'Invalid hosting_id' };
+			}
+			if (action == 'set') {
+				const key = trim(req.args?.key ?? '');
+				if (!match(key, /^pwl_[A-Za-z0-9_-]{8,256}$/)) {
+					return { success: false, error: 'Invalid API Key' };
+				}
+				// Only pass the secret via stdin. Never expose it in process listings.
+				const proc = popen(`/usr/bin/meowx-core panel mkcloud set ${shell_quote(id)} >/dev/null 2>&1`, 'w');
+				if (!proc) return { success: false, error: 'Cannot start meowx-core' };
+				proc.write(key);
+				if (proc.close() != 0) return { success: false, error: 'Cannot save Mkcloud configuration' };
+				res = panel_cmd('mkcloud status');
+			} else if (action == 'remove') {
+				res = panel_cmd(`mkcloud remove ${shell_quote(id)}`);
+			} else if (index([ 'status', 'enable', 'disable', 'report' ], action) >= 0) {
+				res = panel_cmd(`mkcloud ${action}`);
+			} else {
+				return { success: false, error: 'invalid action' };
+			}
+			if (action != 'status' && action != 'report' && res?.success) {
+				system('/etc/init.d/meowx panel_cron >/dev/null 2>&1');
+			}
+			return res;
+		}
+	},
 	akile: {
 		args: { action: 'action', key: 'key', port: 0, rule_id: 'rule_id', name: 'name', label: 'label', index: 0 },
 		call: function(req) {

@@ -5,7 +5,8 @@ case "$INTERFACE" in
 	wan|wan6|wwan*) ;;
 	*) exit 0 ;;
 esac
-[ -f /etc/meowx/panel.json ] || grep -q '"report_urls"' /etc/meowx/po0.json 2>/dev/null || \
+grep -q '"enabled":true' /etc/meowx/mkcloud.json 2>/dev/null || \
+    [ -f /etc/meowx/panel.json ] || grep -q '"report_urls"' /etc/meowx/po0.json 2>/dev/null || \
 	{ [ "$(uci -q get meowx.ggy.enabled)" = "1" ] && [ -n "$(uci -q get meowx.ggy.token)" ]; } || \
 	{ [ "$(uci -q get meowx.akile.enabled)" = "1" ] && [ -n "$(uci -q get meowx.akile.node)" ]; } || exit 0
 /etc/init.d/meowx running || exit 0

@@ -1521,6 +1521,10 @@ akile_active() {
 	[ "$(uci -q get meowx.akile.enabled)" = "1" ] && [ -n "$(uci -q get meowx.akile.key)" ] && [ -n "$(uci -q get meowx.akile.node)" ]
 }
 
+mkcloud_active() {
+	grep -q '"enabled":true' /etc/meowx/mkcloud.json 2>/dev/null
+}
+
 # 白名单上报间隔同客户端 FirewallReporter：有 po0、GGY 或 AkileCDN 加白时每 10 分钟（一台 po0 只有 5 个名额、全体用户共用，按最久没报的先挤掉），
 # 只有主控账户时每小时；都没有就不上报。只在服务跑着时挂（服务停了，路由器也就不经节点出去）。
 # 定时那一轮带 timer：AkileCDN 只在出口 IP 变了时才写（一条规则只放一个 IP，多台设备都开时别每 10 分钟互相覆盖）
@@ -1538,7 +1542,7 @@ set_panel_cron() {
 	sed -i "/#meowx panel report/d" "/etc/crontabs/root" > /dev/null 2>&1
 	local schedule seed second
 	seed="$(panel_cron_seed)"
-	if [ -n "$(po0_report_urls)" ] || ggy_active || akile_active; then
+	if [ -n "$(po0_report_urls)" ] || ggy_active || akile_active || mkcloud_active; then
 		# 每 10 分钟：从第 1–9 分钟里固定的一格起步。整 10 分钟那一格不用：po0 那头别家的定时任务也都挤在那一分钟
 		# （用户实报：整 10 分钟触发的 776 次全部超时，挪到第 4 分钟后全部成功）
 		schedule="$((seed % 9 + 1))-59/10 * * * *"
@@ -1577,6 +1581,13 @@ panel_report() {
 	before="$(po0_report_urls)"
 	/usr/bin/meowx-core panel report > /dev/null 2>&1
 	# AkileCDN 白名单：查一次直连出口 IPv4，写进所选规则的入口白名单；定时那一轮出口 IP 没变的节点跳过
+	if mkcloud_active; then
+		if [ "$1" = "timer" ]; then
+			/usr/bin/meowx-core panel mkcloud report --timer > /dev/null 2>&1
+		else
+			/usr/bin/meowx-core panel mkcloud report > /dev/null 2>&1
+		fi
+	fi
 	if akile_active; then
 		if [ "$1" = "timer" ]; then
 			/usr/bin/meowx-core panel akile report --timer > /dev/null 2>&1

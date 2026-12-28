@@ -207,6 +207,13 @@ const callMeowXGgy = rpc.declare({
     expect: { '': {} }
 });
 
+const callMeowXMkcloud = rpc.declare({
+    object: 'luci.meowx',
+    method: 'mkcloud',
+    params: ['action', 'hosting_id', 'key'],
+    expect: { '': {} }
+});
+
 const callMeowXAkile = rpc.declare({
     object: 'luci.meowx',
     method: 'akile',
@@ -2132,6 +2139,74 @@ return baseclass.extend({
             card.replaceChildren(...children);
         };
         draw(ggy ?? {});
+        return card;
+    },
+
+    mkcloudStatus: function () {
+        return L.resolveDefault(callMeowXMkcloud('status', '', ''), { success: false, products: [] });
+    },
+
+    renderMkcloudCard: function (initial) {
+        const card = E('div', { class: 'mx-account mx-po0' });
+        let pending = false;
+        const draw = (state) => {
+            const products = state.products || [];
+            const error = E('p', { class: 'error' });
+            const toggle = E('input', { type: 'checkbox', 'aria-label': _('Mkcloud IP whitelist') });
+            toggle.checked = !!state.enabled;
+            toggle.disabled = products.length === 0;
+            const act = async (action, id = '', key = '') => {
+                if (pending) return;
+                pending = true;
+                toggle.disabled = true;
+                try {
+                    const res = await callMeowXMkcloud(action, id, key);
+                    if (!res?.success) throw new Error();
+                    draw(res);
+                } catch (_) {
+                    error.textContent = _('Check the product ID, API Key and core version.');
+                    toggle.checked = !!state.enabled;
+                    toggle.disabled = products.length === 0;
+                } finally {
+                    pending = false;
+                }
+            };
+            toggle.addEventListener('change', () => act(toggle.checked ? 'enable' : 'disable'));
+            const button = (label, click) => E('button', { type: 'button', class: 'btn', click }, label);
+            const id = E('input', { type: 'text', placeholder: _('hosting_id or product API URL') });
+            const key = E('input', { type: 'password', autocomplete: 'new-password', placeholder: 'API Key (pwl_…)' });
+            const save = () => {
+                let value = id.value.trim();
+                if (!/^[1-9][0-9]{0,17}$/.test(value)) {
+                    try {
+                        const url = new URL(value, 'https://www.mkcloud.net/');
+                        if (url.origin === 'https://www.mkcloud.net' && url.pathname === '/index.php' &&
+                            url.searchParams.get('m') === 'provincewhitelist') value = url.searchParams.get('hosting_id');
+                    } catch (_) { /* validated below */ }
+                }
+                if (!/^[1-9][0-9]{0,17}$/.test(value) || !/^pwl_[A-Za-z0-9_-]{8,256}$/.test(key.value.trim())) {
+                    error.textContent = _('Check the product ID, API Key and core version.');
+                    return;
+                }
+                act('set', value, key.value.trim());
+            };
+            const rows = [
+                E('label', { class: 'mx-subcard__label' }, [toggle, ' ', _('Mkcloud IP whitelist')]),
+                E('div', { class: 'mx-account__hint' }, _('Checks direct public IPv4 on start, WAN changes and every 10 minutes. Adding it switches to IP mode and removes the oldest rule, including manual subnets, when full.')),
+                error
+            ];
+            for (const p of products) {
+                const result = p.error || (p.ip ? _('Added %s').format(p.ip) + (p.removed_ip ? _(' (removed %s)').format(p.removed_ip) : '') : _('Not yet reported'));
+                rows.push(E('div', { class: 'mx-quickadd' }, [
+                    E('span', {}, '#' + p.hosting_id + ' · ' + result),
+                    button(_('Remove from this device'), () => act('remove', p.hosting_id))
+                ]));
+            }
+            rows.push(E('div', { class: 'mx-quickadd mx-po0__add' }, [id, key, button(_('Save'), save)]));
+            if (state.enabled) rows.push(button(_('Whitelist now'), () => act('report')));
+            card.replaceChildren(...rows);
+        };
+        draw(initial || {});
         return card;
     },
 

@@ -125,7 +125,8 @@ function loadPo0() {
         meowx.panelStatus(),
         meowx.po0Status(),
         meowx.ggyStatus(),
-        meowx.akileStatus()
+        meowx.akileStatus(),
+        meowx.mkcloudStatus()
     ]);
 }
 
@@ -153,7 +154,8 @@ function renderCards(po0) {
         renderWhitelistTitle(),
         meowx.renderPo0Card(po0[1], !!po0[0]?.logged_in),
         meowx.renderGgyCard(po0[2]),
-        meowx.renderAkileCard(po0[3])
+        meowx.renderAkileCard(po0[3]),
+        meowx.renderMkcloudCard(po0[4])
     ];
 }
 
