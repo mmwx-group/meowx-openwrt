@@ -34,6 +34,14 @@ class MergeTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             p.merge_manifest(manifest, p.openwrt_entry('0.1.9', '1', '0.3.1', self.NOW), self.NOW)
 
+    def test_fixed_release_only_accepts_identical_feed(self):
+        entry = {**p.openwrt_entry('0.4.10', '2', '0.7.0', self.NOW), 'feedSha256': 'a' * 64}
+        current = p.merge_manifest({}, entry, self.NOW)
+        self.assertIs(p.merge_manifest(current, dict(entry, releasedAt='later'), self.NOW), current)
+        for change in [{'feedSha256': 'b' * 64}, {'build': '1'}, {'core': 'old'}]:
+            with self.assertRaises(SystemExit):
+                p.merge_manifest(current, {**entry, **change}, self.NOW)
+
     def test_same_version_republish(self):
         manifest = {'platforms': {'openwrt': {'version': '0.1.0', 'build': '1'}}}
         out = p.merge_manifest(manifest, p.openwrt_entry('0.1.0', '2', '0.3.1', self.NOW), self.NOW)
