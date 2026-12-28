@@ -1,0 +1,201 @@
+diff --git a/adapter/adapter.go b/adapter/adapter.go
+index c78b493d..77d0de23 100644
+--- a/adapter/adapter.go
++++ b/adapter/adapter.go
+@@ -15,6 +15,7 @@ import (
+ 	"github.com/metacubex/mihomo/common/xsync"
+ 	"github.com/metacubex/mihomo/component/ca"
+ 	"github.com/metacubex/mihomo/component/entryoverride"
++	"github.com/metacubex/mihomo/component/proxydialer"
+ 	C "github.com/metacubex/mihomo/constant"
+ 	"github.com/metacubex/mihomo/log"
+
+@@ -55,14 +56,14 @@ func (p *Proxy) AliveForTestUrl(url string) bool {
+
+ // DialContext implements C.ProxyAdapter
+ func (p *Proxy) DialContext(ctx context.Context, metadata *C.Metadata) (C.Conn, error) {
+-	conn, err := p.ProxyAdapter.DialContext(ctx, metadata)
+-	return conn, err
++	ctx = proxydialer.WithRelayUser(ctx, p.ProxyAdapter, metadata)
++	return p.ProxyAdapter.DialContext(ctx, metadata)
+ }
+
+ // ListenPacketContext implements C.ProxyAdapter
+ func (p *Proxy) ListenPacketContext(ctx context.Context, metadata *C.Metadata) (C.PacketConn, error) {
+-	pc, err := p.ProxyAdapter.ListenPacketContext(ctx, metadata)
+-	return pc, err
++	ctx = proxydialer.WithRelayUser(ctx, p.ProxyAdapter, metadata)
++	return p.ProxyAdapter.ListenPacketContext(ctx, metadata)
+ }
+
+ // DelayHistory implements C.Proxy
+diff --git a/adapter/outboundgroup/loadbalance.go b/adapter/outboundgroup/loadbalance.go
+index e6439042..1ad63d01 100644
+--- a/adapter/outboundgroup/loadbalance.go
++++ b/adapter/outboundgroup/loadbalance.go
+@@ -13,6 +13,7 @@ import (
+ 	"github.com/metacubex/mihomo/common/lru"
+ 	N "github.com/metacubex/mihomo/common/net"
+ 	"github.com/metacubex/mihomo/common/utils"
++	"github.com/metacubex/mihomo/component/proxydialer"
+ 	C "github.com/metacubex/mihomo/constant"
+ 	P "github.com/metacubex/mihomo/constant/provider"
+
+@@ -27,6 +28,7 @@ type LoadBalanceOption struct {
+ type LoadBalance struct {
+ 	*GroupBase
+ 	disableUDP     bool
++	hashByUser     bool
+ 	strategyFn     strategyFn
+ 	testUrl        string
+ 	expectedStatus string
+@@ -118,9 +120,16 @@ func jumpHash(key uint64, buckets int32) int32 {
+ 	return int32(b)
+ }
+
++func (lb *LoadBalance) pick(ctx context.Context, metadata *C.Metadata) C.Proxy {
++	if lb.hashByUser {
++		metadata = proxydialer.ForUserSelection(ctx, metadata)
++	}
++	return lb.Unwrap(metadata, true)
++}
++
+ // DialContext implements C.ProxyAdapter
+ func (lb *LoadBalance) DialContext(ctx context.Context, metadata *C.Metadata) (c C.Conn, err error) {
+-	proxy := lb.Unwrap(metadata, true)
++	proxy := lb.pick(ctx, metadata)
+ 	c, err = proxy.DialContext(ctx, metadata)
+
+ 	if err == nil {
+@@ -150,7 +159,7 @@ func (lb *LoadBalance) ListenPacketContext(ctx context.Context, metadata *C.Meta
+ 		}
+ 	}()
+
+-	proxy := lb.Unwrap(metadata, true)
++	proxy := lb.pick(ctx, metadata)
+ 	return proxy.ListenPacketContext(ctx, metadata)
+ }
+
+@@ -321,6 +330,7 @@ func NewLoadBalance(option GroupCommonOption, loadBalanceOption LoadBalanceOptio
+ 			Providers:      providers,
+ 		}),
+ 		strategyFn:     strategyFn,
++		hashByUser:     loadBalanceOption.HashKey == "in-user",
+ 		disableUDP:     option.DisableUDP,
+ 		testUrl:        option.URL,
+ 		expectedStatus: option.ExpectedStatus,
+diff --git a/adapter/outboundgroup/loadbalance_relay_test.go b/adapter/outboundgroup/loadbalance_relay_test.go
+new file mode 100644
+index 00000000..0e6e3c62
+--- /dev/null
++++ b/adapter/outboundgroup/loadbalance_relay_test.go
+@@ -0,0 +1,70 @@
++package outboundgroup
++
++import (
++	"context"
++	"testing"
++
++	"github.com/metacubex/mihomo/adapter"
++	"github.com/metacubex/mihomo/adapter/outbound"
++	C "github.com/metacubex/mihomo/constant"
++)
++
++// An exit dials its upstream with fresh INNER metadata, as proxyDialer does.
++type testRelayExit struct {
++	C.ProxyAdapter
++	inner *C.Metadata
++}
++
++func (p *testRelayExit) ProxyInfo() C.ProxyInfo {
++	return C.ProxyInfo{DialerProxy: "relay"}
++}
++
++func (p *testRelayExit) DialContext(ctx context.Context, _ *C.Metadata) (C.Conn, error) {
++	return p.ProxyAdapter.DialContext(ctx, p.inner)
++}
++
++func (p *testRelayExit) ListenPacketContext(ctx context.Context, _ *C.Metadata) (C.PacketConn, error) {
++	return p.ProxyAdapter.ListenPacketContext(ctx, p.inner)
++}
++
++func TestLoadBalanceRelayUser(t *testing.T) {
++	for _, tc := range []struct{ name, key, outer, inner, want string }{
++		{"authenticated", "in-user", "alice", "", "alice"},
++		{"anonymous", "in-user", "", "", ""},
++		{"own-identity", "in-user", "alice", "bob", "bob"},
++		{"default-key", "", "alice", "", ""},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			lb, err := NewLoadBalance(GroupCommonOption{Name: "relay"}, LoadBalanceOption{HashKey: tc.key}, nil, nil)
++			if err != nil {
++				t.Fatal(err)
++			}
++			leaf := adapter.NewProxy(outbound.NewReject())
++			inner := &C.Metadata{Type: C.INNER, InUser: tc.inner, Host: "relay.example", DstPort: 443}
++			outer := &C.Metadata{InUser: tc.outer}
++			exit := adapter.NewProxy(&testRelayExit{ProxyAdapter: lb, inner: inner})
++			var calls int
++			lb.strategyFn = func(_ []C.Proxy, m *C.Metadata, _ bool) C.Proxy {
++				calls++
++				if m.InUser != tc.want || inner.InUser != tc.inner {
++					t.Errorf("wrong selection or modified inner metadata on call %d", calls)
++				}
++				return leaf
++			}
++			c, err := exit.DialContext(context.Background(), outer)
++			if err != nil {
++				t.Fatal(err)
++			}
++			c.Close()
++			inner.NetWork, outer.NetWork = C.UDP, C.UDP
++			pc, err := exit.ListenPacketContext(context.Background(), outer)
++			if err != nil {
++				t.Fatal(err)
++			}
++			pc.Close()
++			if calls != 2 || inner.InUser != tc.inner || outer.InUser != tc.outer {
++				t.Fatal("expected two selections without changing connection identities")
++			}
++		})
++	}
++}
+diff --git a/component/proxydialer/relay_user.go b/component/proxydialer/relay_user.go
+new file mode 100644
+index 00000000..685b2c37
+--- /dev/null
++++ b/component/proxydialer/relay_user.go
+@@ -0,0 +1,33 @@
++package proxydialer
++
++import (
++	"context"
++
++	C "github.com/metacubex/mihomo/constant"
++)
++
++type relayUserKey struct{}
++
++// WithRelayUser carries the inbound identity across an exit's dialer-proxy
++// call. A nested hop with fresh INNER metadata keeps the original context.
++func WithRelayUser(ctx context.Context, exit C.ProxyAdapter, m *C.Metadata) context.Context {
++	if m == nil || m.InUser == "" || exit.ProxyInfo().DialerProxy == "" {
++		return ctx
++	}
++	return context.WithValue(ctx, relayUserKey{}, m.InUser)
++}
++
++// ForUserSelection supplies a private view for the in-user hash only. Never
++// put the outer user on the connection passed to a proxy or traffic tracker.
++func ForUserSelection(ctx context.Context, m *C.Metadata) *C.Metadata {
++	if m == nil || m.Type != C.INNER || m.InUser != "" {
++		return m
++	}
++	user, _ := ctx.Value(relayUserKey{}).(string)
++	if user == "" {
++		return m
++	}
++	view := m.Clone()
++	view.InUser = user
++	return view
++}
