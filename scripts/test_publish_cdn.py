@@ -18,6 +18,13 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(out['platforms']['openwrt']['files'], [])
         self.assertEqual(out['updatedAt'], self.NOW)
 
+    def test_late_writer_keeps_newer_manifest_time(self):
+        later = '2026-10-16T00:00:01Z'
+        entry = p.openwrt_entry('0.1.0', '1', '0.3.1', self.NOW)
+        doc = p.merge_manifest({'updatedAt': later}, entry, self.NOW)
+        self.assertEqual(doc['updatedAt'], later)
+        self.assertEqual(doc['platforms']['openwrt']['releasedAt'], self.NOW)
+
     def test_install_command(self):
         e = p.openwrt_entry('0.1.0', '1', '0.3.1', self.NOW)
         self.assertEqual(e['install'], 'wget -O - https://dl.miaomiaowux.com/meowx/openwrt/install.sh | ash')
