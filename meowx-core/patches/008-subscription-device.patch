@@ -1,0 +1,226 @@
+diff --git a/meowx_panel.go b/meowx_panel.go
+index b7bc08bd..bb4129ec 100644
+--- a/meowx_panel.go
++++ b/meowx_panel.go
+@@ -198,4 +198,6 @@ func panelMain(args []string) int {
+ 	case "profile":
+ 		out, err = panelProfile()
++	case "subscription-fetch":
++		return subscriptionFetch(args[1:], os.Stdin, os.Stdout, panelHTTP)
+ 	case "subscriptions":
+ 		out, err = panelSubscriptions()
+diff --git a/meowx_subscription_device.go b/meowx_subscription_device.go
+new file mode 100644
+index 00000000..1c13a72e
+--- /dev/null
++++ b/meowx_subscription_device.go
+@@ -0,0 +1,209 @@
++package main
++
++import (
++	"context"
++	"crypto/rand"
++	"crypto/sha256"
++	"encoding/base64"
++	"errors"
++	"fmt"
++	"io"
++	"net"
++	"net/http"
++	"net/url"
++	"os"
++	"path/filepath"
++	"strings"
++	"time"
++)
++
++const subscriptionDeviceHeader = "X-MeowX-Device-Key"
++
++// Only the current signed-in HTTPS origin can receive a persistent installation
++// credential. Subscription domains, redirect targets and realtime metadata
++// cannot extend trust to another host or port.
++func subscriptionOrigin(u *url.URL) string {
++	if u == nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Opaque != "" || strings.HasSuffix(u.Host, ":") {
++		return ""
++	}
++	port := u.Port()
++	if port == "" {
++		port = "443"
++	}
++	return "https://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
++}
++
++func manualDeviceLink(u *url.URL) bool {
++	if strings.TrimSuffix(u.Path, "/") == "/api/user/device-subscribe" {
++		return true
++	}
++	for k := range u.Query() {
++		if strings.EqualFold(k, "device_token") {
++			return true
++		}
++	}
++	return false
++}
++
++func deviceSubscriptionPath(u *url.URL) bool {
++	if u.RawPath != "" || manualDeviceLink(u) {
++		return false
++	}
++	if _, err := url.ParseQuery(u.RawQuery); err != nil {
++		return false
++	}
++	path := strings.TrimSuffix(u.Path, "/")
++	switch path {
++	case "/api/clash/subscribe", "/api/user/package-subscribe", "/api/subscribe":
++		return true
++	}
++	code := strings.TrimPrefix(path, "/x/")
++	return code != path && code != "" && code != "." && code != ".." && !strings.ContainsAny(code, "/\\")
++}
++
++// The file is published atomically without replacement. Concurrent refreshes of
++// two subscriptions, including in separate processes, must use the same key.
++func subscriptionDeviceKey(dir, origin string) (string, error) {
++	if err := os.MkdirAll(dir, 0700); err != nil {
++		return "", err
++	}
++	path := filepath.Join(dir, fmt.Sprintf("%x", sha256.Sum256([]byte(origin))))
++	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
++		var key [32]byte
++		if _, err := rand.Read(key[:]); err != nil {
++			return "", err
++		}
++		f, err := os.CreateTemp(dir, ".install-")
++		if err != nil {
++			return "", err
++		}
++		defer os.Remove(f.Name())
++		_, err = f.Write(key[:])
++		if err == nil {
++			err = f.Sync()
++		}
++		closeErr := f.Close()
++		if err != nil {
++			return "", err
++		}
++		if closeErr != nil {
++			return "", closeErr
++		}
++		if err := os.Link(f.Name(), path); err != nil && !errors.Is(err, os.ErrExist) {
++			return "", err
++		}
++	}
++	fi, err := os.Lstat(path)
++	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 || fi.Size() != 32 {
++		return "", errors.New("订阅设备凭据不可用")
++	}
++	key, err := os.ReadFile(path)
++	if err != nil || len(key) != 32 {
++		return "", errors.New("订阅设备凭据不可用")
++	}
++	return base64.RawURLEncoding.EncodeToString(key), nil
++}
++
++// panel subscription-fetch <openwrt|linux> <private-header-file> reads the URL,
++// UA, mesh flag and refresh flag on four stdin lines. Only exit 3 delegates to
++// the regular downloader. In particular 403/409 must never retry without a key.
++// Success streams the original body. Exit 22 returns just the HTTP status.
++func subscriptionFetch(args []string, in io.Reader, out io.Writer, client *http.Client) int {
++	if len(args) != 2 || args[0] != "openwrt" && args[0] != "linux" {
++		return 2
++	}
++	b, err := io.ReadAll(io.LimitReader(in, 64<<10))
++	if err != nil || len(b) >= 64<<10 || strings.ContainsRune(string(b), '\r') {
++		return 2
++	}
++	fields := strings.Split(string(b), "\n")
++	if len(fields) != 4 {
++		return 2
++	}
++	target, err := url.Parse(strings.TrimSpace(fields[0]))
++	if err != nil {
++		return 2
++	}
++	origin := subscriptionOrigin(target)
++	manual := manualDeviceLink(target)
++	if origin == "" || !manual && !deviceSubscriptionPath(target) {
++		return 3
++	}
++	if !manual {
++		state, err := loadPanelState()
++		if err != nil {
++			if _, statErr := os.Stat(panelStatePath); !errors.Is(statErr, os.ErrNotExist) {
++				return 1
++			}
++			return 3
++		}
++		base, err := url.Parse(state.Base)
++		if err != nil || origin != subscriptionOrigin(base) {
++			return 3
++		}
++	}
++	fi, err := os.Lstat(args[1])
++	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 {
++		return 1
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
++	defer cancel()
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
++	if err != nil {
++		return 1
++	}
++	if !manual {
++		key, err := subscriptionDeviceKey(filepath.Join(filepath.Dir(panelStatePath), "subscription-devices"), origin)
++		if err != nil {
++			return 1
++		}
++		req.Header.Set(subscriptionDeviceHeader, key)
++		req.Header.Set("X-MeowX-Device-Platform", args[0])
++	}
++	req.Header.Set("User-Agent", fields[1])
++	if fields[2] == "on" || fields[2] == "off" {
++		req.Header.Set("X-MeowX-Mesh", fields[2])
++	}
++	if fields[3] == "push" {
++		req.Header.Set("mmwx-refresh", "push")
++	}
++	c := *client
++	c.Timeout = 2 * time.Minute
++	c.CheckRedirect = func(next *http.Request, previous []*http.Request) error {
++		if len(previous) > 5 || subscriptionOrigin(next.URL) != origin || (!manual && !deviceSubscriptionPath(next.URL)) {
++			return http.ErrUseLastResponse
++		}
++		return nil
++	}
++	resp, err := c.Do(req)
++	if err != nil {
++		return 1
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != http.StatusOK {
++		fmt.Fprint(out, resp.StatusCode)
++		return 22
++	}
++	// Do not persist arbitrary response headers (cookies, echoed credentials).
++	header := make(http.Header)
++	for _, name := range []string{"Subscription-Userinfo", "Content-Disposition", "Profile-Title", "Profile-Update-Interval", "Mmwx-Sub-Key", "Mmwx-Sub-Rev", "Mmwx-Realtime", "Mmwx-Realtime-Url"} {
++		if v := resp.Header.Get(name); v != "" {
++			header.Set(name, v)
++		}
++	}
++	f, err := os.OpenFile(args[1], os.O_WRONLY|os.O_TRUNC, 0600)
++	if err != nil {
++		return 1
++	}
++	err = header.Write(f)
++	closeErr := f.Close()
++	if err != nil || closeErr != nil {
++		return 1
++	}
++	const max = 64 << 20
++	n, err := io.Copy(out, io.LimitReader(resp.Body, max+1))
++	if err != nil || n == 0 || n > max {
++		return 1
++	}
++	return 0
++}

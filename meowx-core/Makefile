@@ -3,7 +3,7 @@ include $(TOPDIR)/rules.mk
 # MeowX 内核：MeowX 各端共用的 mihomo fork（meowx-core 仓库，meowC 的 Android / Windows / Linux 客户端也用它），
 # 比官方 mihomo 多 Miu、AnyTLS + REALITY、Snell v6 等。按 meowx-core 的 tag 固定（PKG_VERSION = tag 去掉 v）。
 # 以前从 meowC 的 core/Clash.Meta 编、自带 001 / 002 / 003 三个补丁；独立程序自己起监听端口与 TUN、`meowx-core panel …`
-# 子命令（主控账户、账户订阅、白名单上报、喵窝入网）现在都在 meowx-core 里，007 仅给这个固定版本补上 panel mkcloud。
+# 子命令（主控账户、账户订阅、白名单上报、喵窝入网）现在都在 meowx-core 里，007、008 给固定版本补上 Mkcloud 和同源设备订阅。
 PKG_NAME:=meowx-core
 PKG_VERSION:=0.6.4
 PKG_RELEASE:=1

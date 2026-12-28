@@ -4,6 +4,8 @@
 /etc/meowx/run/providers/rule/
 /etc/meowx/run/providers/proxy/
 /etc/meowx/panel.json
+/etc/meowx/subscription-devices/
+/etc/meowx/mkcloud.json
 /etc/meowx/local-rules-sync.json
 /etc/meowx/run/cache.db
 /etc/meowx/mesh.json

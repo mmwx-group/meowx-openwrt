@@ -1236,6 +1236,30 @@ update_subscription() {
 	} 9> "$TEMP_DIR/subscription.$subscription_section.lock"
 }
 
+# OpenWrt 与飞牛共用内核的同源校验。只在内核明确返回 3 时允许普通下载。
+# URL、安装密钥不进命令行。私有状态文件由内核维护，LuCI 不读取设备密钥。
+subscription_fetch() {
+	local ua="$1" header="$2" body="$3" previous="$4" rc code
+	case "$subscription_url" in
+		https://*/x/*|https://*/api/subscribe*|https://*/api/clash/subscribe*|https://*/api/user/package-subscribe*|https://*/api/user/device-subscribe*|https://*device_token=*)
+			printf '%s\n%s\n%s\n%s' "$subscription_url" "$ua" "${mesh_mark# }" "${refresh_mark# }" |
+				"$PROG" panel subscription-fetch openwrt "$header" >"$body" 2>/dev/null
+			rc=$?
+			case "$rc" in
+				0) printf 'device'; return 0 ;;
+				3) [ "$previous" != device ] || return 91 ;;
+				22)
+					code=$(head -c 3 "$body")
+					case "$code" in [0-9][0-9][0-9]) printf '%s' "$code" ;; esac
+					return 22
+					;;
+				*) return 91 ;;
+			esac
+			;;
+	esac
+	$fetch -s -f -m 120 --connect-timeout 15 --retry 3 -L -X GET -A "$ua" -H "mmwx-refresh:$refresh_mark" -H "X-MeowX-Mesh:$mesh_mark" -D "$header" -o "$body" -w '%{http_code}' "$subscription_url" 2>/dev/null
+}
+
 update_subscription_locked() {
 	local subscription_section; subscription_section="$1"
 	# load config
@@ -1279,20 +1303,27 @@ update_subscription_locked() {
 	# 拉登录的主控（含它的订阅域名）的订阅时告诉主控白名单直连生效没有（X-MeowX-Mesh: on / off，规格 meshnet-whitelist-direct.md §B2）：
 	# on 时主控给喵窝版节点。别家机场的订阅不带（值为空时 curl 不发这个头）
 	local mesh_mark; mesh_mark=""
-	case "$(ucode -S "$MESH_CLI" header "$subscription_url" "$subscription_realtime_url" 2>/dev/null)" in
-		on) mesh_mark=" on" ;;
-		off) mesh_mark=" off" ;;
+	case "$subscription_url" in
+		*/api/user/device-subscribe*|*device_token=*) : ;;
+		*)
+			case "$(ucode -S "$MESH_CLI" header "$subscription_url" "$subscription_realtime_url" 2>/dev/null)" in
+				on) mesh_mark=" on" ;;
+				off) mesh_mark=" off" ;;
+			esac
+			;;
 	esac
 	[ -n "$mesh_mark" ] && log "Profile" "Panel subscription, MeowNest whitelist direct:$mesh_mark."
 	# 登录主控的订阅绕开自己的代理与 DNS 去拉（见 panel_curl）
 	local fetch; fetch=curl
 	[ -n "$mesh_mark" ] && fetch=panel_curl
-	http_code=$($fetch -s -f -m 120 --connect-timeout 15 --retry 3 -L -X GET -A "$subscription_user_agent" -H "mmwx-refresh:$refresh_mark" -H "X-MeowX-Mesh:$mesh_mark" -D "$subscription_header_tmpfile" -o "$subscription_tmpfile" -w '%{http_code}' "$subscription_url" 2> /dev/null)
+	http_code=$(subscription_fetch "$subscription_user_agent" "$subscription_header_tmpfile" "$subscription_tmpfile" "")
 	curl_result=$?
 	if [ "$curl_result" != 0 ]; then
 		error_type="download"
 		if [ "$curl_result" = 22 ]; then
 			error="HTTP $http_code"
+		elif [ "$curl_result" = 91 ]; then
+			error="device subscription failed, check network and meowx-core version"
 		else
 			error="curl exit code $curl_result"
 		fi
@@ -1306,7 +1337,7 @@ update_subscription_locked() {
 			local retry_header retry_file
 			retry_header=$(mktemp "$TEMP_DIR/subscription.XXXXXX")
 			retry_file=$(mktemp "$TEMP_DIR/subscription.XXXXXX")
-			if $fetch -s -f -m 120 --connect-timeout 15 --retry 3 -L -X GET -A "clash.meta" -H "mmwx-refresh:$refresh_mark" -H "X-MeowX-Mesh:$mesh_mark" -D "$retry_header" -o "$retry_file" "$subscription_url" 2> /dev/null && subscription_is_clash "$retry_file"; then
+			if subscription_fetch "clash.meta" "$retry_header" "$retry_file" "$http_code" >/dev/null && subscription_is_clash "$retry_file"; then
 				log "Profile" "Got a Clash config with clash.meta."
 				mv -f "$retry_file" "$subscription_tmpfile"
 				mv -f "$retry_header" "$subscription_header_tmpfile"

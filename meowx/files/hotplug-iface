@@ -1,6 +1,10 @@
 #!/bin/sh
 # WAN 重新拨号后出口 IP 可能变了：登录了主控账户、开着 po0 / GGY / AkileCDN 加白，服务在跑时补报一次客户端 IP 白名单
-[ "$ACTION" = "ifup" ] || exit 0
+case "$ACTION" in
+	ifup) ;;
+	ifupdate) [ "$IFUPDATE_ADDRESSES" = 1 ] || [ "$IFUPDATE_ROUTES" = 1 ] || exit 0 ;;
+	*) exit 0 ;;
+esac
 case "$INTERFACE" in
 	wan|wan6|wwan*) ;;
 	*) exit 0 ;;
@@ -10,4 +14,14 @@ grep -q '"enabled":true' /etc/meowx/mkcloud.json 2>/dev/null || \
 	{ [ "$(uci -q get meowx.ggy.enabled)" = "1" ] && [ -n "$(uci -q get meowx.ggy.token)" ]; } || \
 	{ [ "$(uci -q get meowx.akile.enabled)" = "1" ] && [ -n "$(uci -q get meowx.akile.node)" ]; } || exit 0
 /etc/init.d/meowx running || exit 0
-(sleep 5; /etc/init.d/meowx panel_report >/dev/null 2>&1) &
+(
+	sleep 5
+	/etc/init.d/meowx panel_report
+	# 部分 WAN 在 ifup 时 DNS 还没恢复。仅补报临时失败的产品，成功项按公网 IP 跳过。
+	if grep -q '"retry":true' /var/run/meowx/mkcloud-results.json 2>/dev/null; then
+		sleep 20
+		/etc/init.d/meowx running || exit 0
+		grep -q '"retry":true' /var/run/meowx/mkcloud-results.json 2>/dev/null || exit 0
+		/usr/bin/meowx-core panel mkcloud report --timer
+	fi
+) >/dev/null 2>&1 &
