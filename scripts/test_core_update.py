@@ -1,6 +1,6 @@
 """meowx/files/scripts/core_update.sh：从 meowx-core 的 GitHub Release 下载内核替换 /usr/bin/meowx-core。
 
-用 sh 真的跑脚本，wget / ucode / sha256sum 换成桩：wget 按地址从临时目录里的「Release」取文件，加速地址
+用 sh 真的跑脚本，curl / wget / ucode / sha256sum 换成桩：wget 按地址从临时目录里的「Release」取文件，加速地址
 https://mirror.test/<原地址> 可以设成正常、回一张网页、或失败；内核是一段 shell，-v 时打印版本。
 """
 import gzip
@@ -21,6 +21,18 @@ REPO = 'https://github.com/mmwx-group/meowx-core'
 TEST_SH = os.environ.get('TEST_SH', 'sh')
 
 STUBS = {
+    # 默认模拟 curl 失败，覆盖回退到 wget。所有下载都限制在临时目录内。
+    'curl': r'''
+        while [ $# -gt 1 ]; do
+            case "$1" in -o) out="$2"; shift ;; esac
+            shift
+        done
+        echo "$1" >> "$T/curl.log"
+        [ -f "$T/curl_ok" ] || exit 7
+        file="$T/www/${1#https://}"
+        [ -f "$file" ] || exit 22
+        if [ "$out" = - ]; then cat "$file"; else cp "$file" "$out"; fi
+    ''',
     # wget -q -T <秒> -O <目标> <地址>
     'wget': r'''
         while [ $# -gt 1 ]; do
@@ -163,6 +175,16 @@ class CoreUpdateTest(unittest.TestCase):
             self.assertEqual(self.run_script('asset').returncode, 0, arch)
 
     # ---- 最新版本 ----
+
+    def test_latest_prefers_curl(self):
+        self.publish('0.4.8')
+        (self.t / 'curl_ok').touch()
+        r = self.run_script('latest')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), '0.4.8')
+        self.assertEqual((self.t / 'curl.log').read_text().splitlines(),
+                         [REPO + '/releases/latest/download/version.txt'])
+        self.assertEqual(self.wget_urls(), [])
 
     def test_latest_direct(self):
         self.publish('0.4.8')
