@@ -165,24 +165,12 @@ jobs:
         run: python3 -m unittest scripts/test_publish_cdn.py
 
       # 软件源与客户端下载在同一个 R2 桶（dl.miaomiaowux.com），凭据与 meowC 的 publish-cdn 同名
-      - name: feed
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-          R2_BUCKET: ${{ vars.R2_BUCKET || 'mmwx-dl' }}
-        run: |
-          aws --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
-            s3 sync public "s3://${R2_BUCKET}/meowx/openwrt" --cache-control "no-cache"
-
-      - name: manifest
+      - name: publish feed and manifest
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
-          python3 scripts/publish_cdn.py --version "${{ steps.version.outputs.version }}" \
+          python3 scripts/publish_cdn.py --feed-dir public --version "${{ steps.version.outputs.version }}" \
             --build "${{ steps.version.outputs.build }}" --core "${{ steps.version.outputs.core }}"

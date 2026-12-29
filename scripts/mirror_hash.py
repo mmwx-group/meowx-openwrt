@@ -11,7 +11,7 @@ macOS 没有 GNU tar，这里按 GNU 格式自己写 tar 头，再交给 zstd �
 `make package/meowx-core/check FIXUP=1`。zstd 的版本不同压出来可能不同，--self-test 不过就别信这里的结果。
 
 用法：
-  scripts/mirror_hash.py <tag 或提交>              # 按 meowx-core/Makefile 的 PKG_NAME 与给定版本算
+  scripts/mirror_hash.py <tag 或提交>              # 校验当前锁定的提交时沿用 Makefile 的 PKG_VERSION
   scripts/mirror_hash.py --self-test
 需要能访问 api.github.com，以及 zstd 命令。
 """
@@ -161,10 +161,13 @@ def main():
     makefile = (Path(__file__).resolve().parent.parent / 'meowx-core' / 'Makefile').read_text()
     name = re.search(r'^PKG_NAME:=(\S+)', makefile, re.M).group(1)
     owner, repo = re.search(r'^PKG_SOURCE_URL:=https://github\.com/([^/]+)/([^/.]+)', makefile, re.M).groups()
-    version = args.ref[1:] if re.fullmatch(r'v\d+(\.\d+)*', args.ref) else args.ref
     sha = args.ref
+    version = args.ref[1:] if re.fullmatch(r'v\d+(\.\d+)*', args.ref) else args.ref
     if not re.fullmatch(r'[0-9a-f]{40}', sha):
         sha = json.loads(_get('https://api.github.com/repos/%s/%s/commits/%s' % (owner, repo, args.ref)))['sha']
+    elif sha == re.search(r'^PKG_SOURCE_VERSION:=(\S+)', makefile, re.M).group(1):
+        # SDK 按包版本命名归档目录。用已锁定的 SHA 复核时不能把 SHA 当包版本。
+        version = re.search(r'^PKG_VERSION:=(\S+)', makefile, re.M).group(1)
     print('PKG_VERSION:=%s' % version)
     print('PKG_SOURCE_VERSION:=%s' % sha)
     print('PKG_MIRROR_HASH:=%s' % mirror_hash(owner, repo, sha, '%s-%s' % (name, version)))

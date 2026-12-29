@@ -1,17 +1,15 @@
 include $(TOPDIR)/rules.mk
 
-# MeowX 内核：MeowX 各端共用的 mihomo fork（meowx-core 仓库，meowC 的 Android / Windows / Linux 客户端也用它），
-# 比官方 mihomo 多 Miu、AnyTLS + REALITY、Snell v6 等。按 meowx-core 的 tag 固定（PKG_VERSION = tag 去掉 v）。
-# 以前从 meowC 的 core/Clash.Meta 编、自带 001 / 002 / 003 三个补丁；独立程序自己起监听端口与 TUN、`meowx-core panel …`
-# 子命令（主控账户、账户订阅、白名单上报、喵窝入网）现在都在 meowx-core 里，007、008 给固定版本补上 Mkcloud 和同源设备订阅。
+# Android、桌面、OpenWrt 和飞牛共用的 meowx-core。按完整提交固定源码。
+# 该提交已包含 Miu v3、Mkcloud、同源设备订阅和中继选路，无需再应用 007–009。
 PKG_NAME:=meowx-core
-PKG_VERSION:=0.6.4
+PKG_VERSION:=0.7.0
 PKG_RELEASE:=1
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/mmwx-group/meowx-core.git
-PKG_SOURCE_VERSION:=53106293e248288687278bb9983a1967944b9b0b
-PKG_MIRROR_HASH:=6784e3a290847ff4404e6e19d2934352a3f074c977e6723c928cbe3293dabcd4
+PKG_SOURCE_VERSION:=9a2e92d3fc1c10c6e2946a845fe4434391cf4f7b
+PKG_MIRROR_HASH:=063acdb34c5669e82568326c4f663265010d4e25f17f3aa86e694443e95cf2ac
 
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_LICENSE_FILES:=LICENSE
