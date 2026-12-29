@@ -1,9 +1,42 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import feed_index  # noqa: E402
 import publish_cdn as p  # noqa: E402
+
+
+class FeedIndexTest(unittest.TestCase):
+    def test_links_use_keys_relative_to_published_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'public'
+            keys = ['openwrt-24.10/x86_64/meowx/app_1.ipk',
+                    'openwrt-25.12/x86_64/meowx/app-1.apk',
+                    'SNAPSHOT/arm/meowx/app-1.apk']
+            for key in keys + ['SNAPSHOT/arm/meowx/packages.adb', 'feed.sh']:
+                (root / key).parent.mkdir(parents=True, exist_ok=True)
+                (root / key).touch()
+            html = feed_index.render(root)
+            self.assertNotIn('public/', html)
+            self.assertEqual(html.count('href='), len(keys))
+            for key in keys:
+                self.assertIn(f'href="{key}"', html)
+            (root / 'index.html').write_text(html, encoding='utf-8')
+            self.assertEqual(html, feed_index.render(root))
+
+    def test_escapes_filename_and_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'test + &.apk').touch()
+            html = feed_index.render(Path(tmp))
+            self.assertIn('href="test%20%2B%20%26.apk"', html)
+            self.assertIn('test + &amp;.apk', html)
+
+    def test_rejects_empty_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                feed_index.render(Path(tmp))
 
 
 class MergeTest(unittest.TestCase):

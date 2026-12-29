@@ -158,8 +158,7 @@ jobs:
           printf '%s\n' "$KEY_BUILD_PUB" > public/key-build.pub
           printf '%s\n' "$PUBLIC_KEY" > public/public-key.pem
           cp feed.sh install.sh uninstall.sh public/
-          tree --dirsfirst --sort name -P '*.apk|*.ipk' --prune --noreport -H "" -T "MeowX OpenWrt Feed" --charset utf-8 -o public/index.html public
-          sed -i '/<p class="VERSION">/,/<\/p>/d' public/index.html
+          python3 scripts/feed_index.py public
 
       - name: test publish script
         run: python3 -m unittest scripts/test_publish_cdn.py
