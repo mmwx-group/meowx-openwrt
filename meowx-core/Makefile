@@ -3,13 +3,13 @@ include $(TOPDIR)/rules.mk
 # Android、桌面、OpenWrt 和飞牛共用的 meowx-core。按完整提交固定源码。
 # 该提交已包含 Miu v3、Mkcloud、同源设备订阅和中继选路，无需再应用 007–009。
 PKG_NAME:=meowx-core
-PKG_VERSION:=0.7.1
+PKG_VERSION:=0.7.2
 PKG_RELEASE:=1
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/mmwx-group/meowx-core.git
-PKG_SOURCE_VERSION:=352808a0e7a2a8b14da1b68f689895a0570aca81
-PKG_MIRROR_HASH:=d4e2b24a6717f151a83b5ff88c52bbe5ff3b9c6e6a64467fa759d0f9daa2379b
+PKG_SOURCE_VERSION:=1fac78e1fbbfe9f6f577ea7e6cd5455eee058ed2
+PKG_MIRROR_HASH:=928e19a7c7d412a296d50d9ce32eeddd47948a45391eeb625525ef9d4bed1f81
 
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_LICENSE_FILES:=LICENSE
