@@ -25,7 +25,7 @@ class TransferTest(unittest.TestCase):
 
         with TemporaryDirectory() as folder, chdir(folder):
             name = "openwrt-sdk-test.tar.zst"
-            fetch("https://downloads.cdn.openwrt.org/" + name, serve, block=3)
+            fetch("https://downloads.cdn.openwrt.org/" + name, serve, block=3, workers=1)
             self.assertEqual(calls, ["bytes=0-2", "bytes=3-5", "bytes=3-5", "bytes=6-6"])
             self.assertEqual(Path(name).read_bytes(), data)
 
@@ -34,6 +34,24 @@ class TransferTest(unittest.TestCase):
                     "https://downloads.openwrt.org/sha256sums"]:
             with self.assertRaises(ValueError):
                 fetch(url)
+
+
+
+class ProgressTest(unittest.TestCase):
+    @patch("sdk_parts.time.sleep")
+    def test_keeps_received_bytes_across_short_reads(self, sleep):
+        data = b"an example that gets cut every two bytes"
+        def serve(req, timeout):
+            start, end = map(int, req.get_header("Range")[6:].split("-"))
+            high = min(end,len(data)-1)
+            resp = BytesIO(data[start:min(start+2,high+1)])
+            resp.status = 206
+            resp.headers = {"Content-Range": f"bytes {start}-{high}/{len(data)}"}
+            return resp
+        with TemporaryDirectory() as folder, chdir(folder):
+            name = "openwrt-sdk-test.tar.zst"
+            fetch("https://downloads.cdn.openwrt.org/"+name,serve,block=8)
+            self.assertEqual(Path(name).read_bytes(), data)
 
 
 if __name__ == "__main__":
