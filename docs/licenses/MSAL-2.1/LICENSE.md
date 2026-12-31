@@ -1,11 +1,12 @@
 # Miaomiaowu X Source Available License
 
-**Version 2.0 (MSAL-2.0)**
+**Version 2.1 (MSAL-2.1)**
 
 Copyright © 2026 Meow Networks LLC.
-All rights reserved, except as expressly granted under this License.
+All rights reserved in this license text.
 
-Miaomiaowu X is developed and maintained by Meow Networks LLC.
+Copyright in the Software remains with its respective owners.
+Meow Networks LLC maintains this License.
 
 Official GitHub Organization: [mmwx-group](https://github.com/mmwx-group)
 
@@ -22,8 +23,9 @@ The following definitions apply throughout this License.
   References to the Software include Modified Versions unless the text expressly
   distinguishes them.
 
-- **Copyright Holder** means Meow Networks LLC, the copyright owner and licensor of the
-  Software. This definition does not affect the rights of contributors or third parties.
+- **Licensor** means Meow Networks LLC, acting within the scope of the rights it owns or has
+  been granted by the respective copyright owners. This definition does not transfer ownership
+  or affect the rights of contributors or third parties.
 
 - "**You**" means the individual or organization exercising rights under this License.
 
@@ -42,7 +44,7 @@ The following definitions apply throughout this License.
 - **Commercial Use** means any use of the Software intended to obtain a commercial advantage or
   monetary compensation, directly or indirectly.
 
-- **Commercial License** means a separate written license from the Copyright Holder authorizing
+- **Commercial License** means a separate written license from the Licensor authorizing
   specified Commercial Use.
 
 - **Contribution** means code, documentation, or other material you intentionally
@@ -54,7 +56,7 @@ Where necessary, provide templates or placeholders in their place. General-purpo
 build tools, system libraries, and independent third-party tools are also excluded if they are
 unmodified and are not part of the Software.
 
-This License applies only to materials the Copyright Holder has the right to license on
+This License applies only to materials the Licensor has the right to license on
 these terms. Third-party materials, including frameworks, runtimes, libraries, and assets,
 remain subject to their own licenses. This License does not restrict rights granted under
 those licenses or authorize distribution of a combined work on terms incompatible with an
@@ -82,9 +84,9 @@ as set out in Section 12.
   to Sections 3, 5, 8, and 9.
 - Submit Pull Requests and contribute improvements.
 
-Subject to Sections 11 and 12, each recipient receives a license directly under these
-terms. Redistribution does not transfer your license. This License does not transfer
-ownership of the Software.
+Subject to Sections 11 and 12, each recipient receives a license directly from the Licensor
+under these terms. Redistribution does not transfer your license. This License does not
+transfer ownership of the Software.
 
 ## 3. Copyleft Requirement
 
@@ -233,8 +235,8 @@ terms, including Sections 4, 5, and 6, still apply.
 
 ## 8. Trademark and Branding
 
-Subject to the third-party rights described in Section 1, the Copyright Holder reserves its
-rights in the following project names and branding.
+The respective rights holders reserve their rights in the following project names and
+branding, subject to Section 1.
 
 - Miaomiaowu
 - 妙妙屋
@@ -254,7 +256,7 @@ text to the extent reasonably necessary to preserve copyright notices, identify 
 accurately describe compatibility.
 
 You **must not** state or imply that a Modified Version is official, is endorsed by the
-Copyright Holder, or is an official successor to or an official replacement for Miaomiaowu X.
+Licensor, or is an official successor to or an official replacement for Miaomiaowu X.
 
 If you distribute or publish a Modified Version or make it available to others over a network,
 you **must** meet the following requirements, subject to the exceptions below.
@@ -289,11 +291,11 @@ Contributors retain the copyrights they hold in their Contributions. By submitti
 Contribution, you confirm that you have the authority and any necessary permissions to
 grant the rights described below.
 
-Unless you and the Copyright Holder expressly agree otherwise, by submitting a Contribution
+Unless you and the Licensor expressly agree otherwise, by submitting a Contribution
 you grant the following licenses.
 
 - You license your Contribution under this License.
-- You separately grant the Copyright Holder a worldwide, non-exclusive license to use,
+- You separately grant the Licensor a worldwide, non-exclusive license to use,
   reproduce, modify, and distribute your Contribution and to sublicense and relicense it under
   other terms, including as part of commercial versions of the Software. This separate license
   is **irrevocable**, requires no license fees or royalties, and lasts for the full term of
@@ -301,7 +303,7 @@ you grant the following licenses.
 
 ## 11. Commercial Licensing
 
-The Copyright Holder may grant Commercial Licenses.
+The Licensor may grant Commercial Licenses.
 
 Commercial license holders may receive rights beyond those granted under this License.
 
@@ -318,7 +320,7 @@ Permission to withhold source code alone does not change the direct license to r
 Section 2, the licensing requirement in Section 3, or the duty to include this License under
 Section 9. Any departure from those terms must be explicit in the Commercial License.
 
-The Copyright Holder may distribute the Software under other terms within the scope of the
+The Licensor may distribute the Software under other terms within the scope of the
 rights held, including those granted under Section 10.
 
 ## 12. Termination
@@ -326,7 +328,7 @@ rights held, including those granted under Section 10.
 If you violate this License, the rights granted to you under this License
 **terminate immediately**.
 
-Even if you have not violated this License, the Copyright Holder may revoke your license
+Even if you have not violated this License, the Licensor may revoke your license
 by written notice to you. Revocation takes effect when you receive the notice and
 has no retroactive effect.
 
@@ -339,14 +341,14 @@ extent they rely on this License.
 - Operating services based on the Software.
 
 Termination or revocation of your license does not by itself terminate licenses already
-granted to other recipients or the separate license you granted to the Copyright Holder
+granted to other recipients or the separate license you granted to the Licensor
 under Section 10.
 
 Termination or revocation under this Section does not terminate rights independently granted
 under a Commercial License. The duration and termination of those rights are governed by that
 Commercial License.
 
-Only written permission from the Copyright Holder can restore rights that have been
+Only written permission from the Licensor can restore rights that have been
 terminated or revoked.
 
 ## 13. Warranty Disclaimer
@@ -355,9 +357,9 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED "AS 
 WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
 
-TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE COPYRIGHT HOLDER,
-CONTRIBUTORS, OR LICENSORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM
-THE USE OF THE SOFTWARE.
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE LICENSOR, COPYRIGHT
+OWNERS, CONTRIBUTORS, OR OTHER LICENSORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY
+ARISING FROM THE USE OF THE SOFTWARE.
 
 ## 14. Language
 
@@ -409,7 +411,7 @@ applicable conditions in Sections 1–14. Those sections govern if this summary 
 ## Commercial License
 
 Before any Commercial Use, you must obtain a written Commercial License from
-the Copyright Holder.
+the Licensor.
 
 For commercial licensing inquiries, please contact:
 
@@ -424,4 +426,4 @@ Miaomiaowu X is **Source Available Software**.
 The source code is publicly available for transparency, learning, auditing, and
 community contribution.
 
-Commercial use is prohibited unless separately licensed by the Copyright Holder.
+Commercial use is prohibited unless separately licensed by the Licensor.
