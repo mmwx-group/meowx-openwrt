@@ -1,81 +1,55 @@
-name: release-packages
-
-# 打 tag（v*）自动编译全部架构、签名，发 GitHub Release 并推 CDN（软件源 dl.miaomiaowux.com/meowx/openwrt + latest.json）；
-# 也可手动触发（workflow_dispatch），在 main 上且勾了 publish 才推 CDN。带 '-' 的 tag（如 v0.2.0-pre1）只发 GitHub 预发布、不推 CDN。
-# 需要仓库 secrets：KEY_BUILD / KEY_BUILD_PUB（opkg 用的 usign 密钥对）、PRIVATE_KEY / PUBLIC_KEY（apk 用的 ECDSA 密钥对）、
-# R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY；可选 variables.R2_BUCKET（默认 mmwx-dl）。
+name: OpenWrt SDK retry
 on:
   workflow_dispatch:
     inputs:
-      publish:
-        description: '编译完推到 CDN（dl.miaomiaowux.com 软件源，更新 latest.json）'
-        type: boolean
-        default: true
-  push:
-    tags:
-      - v*
+      targets:
+        description: '要补打的架构和分支，在正式发布矩阵中以逗号分隔的序号'
+        required: true
+        type: string
+
+permissions:
+  contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          pairs = json.loads('[{"arch":"arm_cortex-a5_vfpv4","branch":"openwrt-24.10"},{"arch":"arm_cortex-a5_vfpv4","branch":"openwrt-25.12"},{"arch":"arm_cortex-a5_vfpv4","branch":"SNAPSHOT"},{"arch":"arm_cortex-a7_neon-vfpv4","branch":"openwrt-24.10"},{"arch":"arm_cortex-a7_neon-vfpv4","branch":"openwrt-25.12"},{"arch":"arm_cortex-a7_neon-vfpv4","branch":"SNAPSHOT"},{"arch":"arm_cortex-a8_vfpv3","branch":"openwrt-24.10"},{"arch":"arm_cortex-a8_vfpv3","branch":"openwrt-25.12"},{"arch":"arm_cortex-a8_vfpv3","branch":"SNAPSHOT"},{"arch":"arm_cortex-a9","branch":"openwrt-24.10"},{"arch":"arm_cortex-a9","branch":"openwrt-25.12"},{"arch":"arm_cortex-a9","branch":"SNAPSHOT"},{"arch":"arm_cortex-a9_vfpv3-d16","branch":"openwrt-24.10"},{"arch":"arm_cortex-a9_vfpv3-d16","branch":"openwrt-25.12"},{"arch":"arm_cortex-a9_vfpv3-d16","branch":"SNAPSHOT"},{"arch":"arm_cortex-a9_neon","branch":"openwrt-24.10"},{"arch":"arm_cortex-a9_neon","branch":"openwrt-25.12"},{"arch":"arm_cortex-a9_neon","branch":"SNAPSHOT"},{"arch":"arm_cortex-a15_neon-vfpv4","branch":"openwrt-24.10"},{"arch":"arm_cortex-a15_neon-vfpv4","branch":"openwrt-25.12"},{"arch":"arm_cortex-a15_neon-vfpv4","branch":"SNAPSHOT"},{"arch":"aarch64_cortex-a53","branch":"openwrt-24.10"},{"arch":"aarch64_cortex-a53","branch":"openwrt-25.12"},{"arch":"aarch64_cortex-a53","branch":"SNAPSHOT"},{"arch":"aarch64_cortex-a72","branch":"openwrt-24.10"},{"arch":"aarch64_cortex-a72","branch":"openwrt-25.12"},{"arch":"aarch64_cortex-a72","branch":"SNAPSHOT"},{"arch":"aarch64_cortex-a76","branch":"openwrt-24.10"},{"arch":"aarch64_cortex-a76","branch":"openwrt-25.12"},{"arch":"aarch64_cortex-a76","branch":"SNAPSHOT"},{"arch":"aarch64_generic","branch":"openwrt-24.10"},{"arch":"aarch64_generic","branch":"openwrt-25.12"},{"arch":"aarch64_generic","branch":"SNAPSHOT"},{"arch":"mips_24kc","branch":"openwrt-24.10"},{"arch":"mips_24kc","branch":"openwrt-25.12"},{"arch":"mips_24kc","branch":"SNAPSHOT"},{"arch":"mips_4kec","branch":"openwrt-24.10"},{"arch":"mips_mips32","branch":"openwrt-24.10"},{"arch":"mips_mips32","branch":"openwrt-25.12"},{"arch":"mips_mips32","branch":"SNAPSHOT"},{"arch":"mipsel_24kc","branch":"openwrt-24.10"},{"arch":"mipsel_24kc","branch":"openwrt-25.12"},{"arch":"mipsel_24kc","branch":"SNAPSHOT"},{"arch":"mipsel_24kc_24kf","branch":"openwrt-24.10"},{"arch":"mipsel_24kc_24kf","branch":"openwrt-25.12"},{"arch":"mipsel_24kc_24kf","branch":"SNAPSHOT"},{"arch":"mipsel_74kc","branch":"openwrt-24.10"},{"arch":"mipsel_74kc","branch":"openwrt-25.12"},{"arch":"mipsel_74kc","branch":"SNAPSHOT"},{"arch":"mipsel_mips32","branch":"openwrt-24.10"},{"arch":"mipsel_mips32","branch":"openwrt-25.12"},{"arch":"mipsel_mips32","branch":"SNAPSHOT"},{"arch":"mips64_octeonplus","branch":"openwrt-24.10"},{"arch":"mips64_octeonplus","branch":"openwrt-25.12"},{"arch":"mips64_octeonplus","branch":"SNAPSHOT"},{"arch":"riscv64_riscv64","branch":"openwrt-24.10"},{"arch":"riscv64_generic","branch":"openwrt-25.12"},{"arch":"riscv64_generic","branch":"SNAPSHOT"},{"arch":"loongarch64_generic","branch":"openwrt-25.12"},{"arch":"loongarch64_generic","branch":"SNAPSHOT"},{"arch":"i386_pentium4","branch":"openwrt-24.10"},{"arch":"i386_pentium4","branch":"openwrt-25.12"},{"arch":"i386_pentium4","branch":"SNAPSHOT"},{"arch":"x86_64","branch":"openwrt-24.10"},{"arch":"x86_64","branch":"openwrt-25.12"},{"arch":"x86_64","branch":"SNAPSHOT"}]')
+          ids = os.environ['TARGETS'].split(',')
+          assert all(re.fullmatch(r'[0-9]+', x) and int(x) < len(pairs) for x in ids)
+          selected = [pairs[i] for i in sorted(set(map(int, ids)))]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('matrix=' + json.dumps({'include':selected}), file=f)
+          PY
   release:
+    needs: plan
     name: ${{ matrix.arch }}-${{ matrix.branch }} release
     runs-on: ubuntu-latest
-    continue-on-error: true
-    # 建 GitHub Release 要写权限（组织缺省给工作流的令牌是只读）
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
-      matrix:
-        arch:
-          - arm_cortex-a5_vfpv4
-          - arm_cortex-a7_neon-vfpv4
-          - arm_cortex-a8_vfpv3
-          - arm_cortex-a9
-          - arm_cortex-a9_vfpv3-d16
-          - arm_cortex-a9_neon
-          - arm_cortex-a15_neon-vfpv4
-          - aarch64_cortex-a53
-          - aarch64_cortex-a72
-          - aarch64_cortex-a76
-          - aarch64_generic
-          - mips_24kc
-          - mips_4kec
-          - mips_mips32
-          - mipsel_24kc
-          - mipsel_24kc_24kf
-          - mipsel_74kc
-          - mipsel_mips32
-          - mips64_octeonplus
-          - riscv64_riscv64
-          - riscv64_generic
-          - loongarch64_generic
-          - i386_pentium4
-          - x86_64
-        branch:
-          - openwrt-24.10
-          - openwrt-25.12
-          - SNAPSHOT
-        exclude:
-          - arch: mips_4kec
-            branch: openwrt-25.12
-          - arch: mips_4kec
-            branch: SNAPSHOT
-          - arch: riscv64_riscv64
-            branch: openwrt-25.12
-          - arch: riscv64_riscv64
-            branch: SNAPSHOT
-          - arch: riscv64_generic
-            branch: openwrt-24.10
-          # 24.10 的 SDK 编 meowx-core 失败（25.12 / SNAPSHOT 正常），先不出这一组
-          - arch: loongarch64_generic
-            branch: openwrt-24.10
-
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - name: checkout
-        uses: actions/checkout@v6
-
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: openwrt/gh-action-sdk
+          ref: f5813d30eeef3534b58ac7e79c5d8842b6035434
+          path: .github/actions/openwrt-sdk
+          persist-credentials: false
+      - name: Enable resumable SDK archive download
+        run: python3 scripts/prepare_sdk_retry.py
       - name: build
-        uses: openwrt/gh-action-sdk@main
+        uses: ./.github/actions/openwrt-sdk
         env:
           ARCH: ${{ matrix.arch }}-${{ matrix.branch }}
           FEEDNAME: meowx
@@ -97,79 +71,3 @@ jobs:
         with:
           name: feed_meowx_${{ matrix.arch }}-${{ matrix.branch }}
           path: feed_meowx_${{ matrix.arch }}-${{ matrix.branch }}.tar.gz
-
-      - if: github.event_name == 'push' && startsWith(github.ref_name, 'v')
-        name: release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            meowx_${{ matrix.arch }}-${{ matrix.branch }}.tar.gz
-          prerelease: ${{ contains(github.ref_name, '-') }}
-
-  # 推到 CDN：软件源同步到 R2 的 meowx/openwrt/（不带 --delete：某个架构这次没编过时保留线上上一版），
-  # 再把 openwrt 条目登记进 meowx/latest.json（文档站下载页读它）。正式 tag 自动推；手动触发在 main 上且勾了 publish 才推。
-  feed:
-    needs: release
-    if: >-
-      ${{ !cancelled()
-          && ((startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-'))
-              || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')) }}
-    name: feed
-    runs-on: ubuntu-latest
-    concurrency:
-      group: publish-cdn
-      cancel-in-progress: false
-
-    steps:
-      - name: checkout
-        uses: actions/checkout@v6
-
-      - name: download
-        uses: actions/download-artifact@v8
-        with:
-          pattern: feed_meowx_*
-          merge-multiple: true
-
-      - name: uncompress
-        run: |
-          for file in feed_meowx_*.tar.gz; do tar -x -z -f "$file"; done
-
-      - name: version
-        id: version
-        run: |
-          version=$(sed -n 's/^PKG_VERSION:=//p' meowx/Makefile)
-          build=$(sed -n 's/^PKG_RELEASE:=//p' meowx/Makefile)
-          core=$(sed -n 's/^PKG_VERSION:=//p' meowx-core/Makefile)
-          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} 与 meowx/Makefile 的 PKG_VERSION ${version} 不一致"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "core=$core" >> "$GITHUB_OUTPUT"
-          echo "发布 ${version} (${build})，内核 ${core}"
-
-      - name: prepare
-        env:
-          KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
-          PUBLIC_KEY: ${{ secrets.PUBLIC_KEY }}
-        run: |
-          [ -n "$KEY_BUILD_PUB" ] && [ -n "$PUBLIC_KEY" ] || { echo "::error::缺少仓库 secret KEY_BUILD_PUB / PUBLIC_KEY"; exit 1; }
-          printf '%s\n' "$KEY_BUILD_PUB" > public/key-build.pub
-          printf '%s\n' "$PUBLIC_KEY" > public/public-key.pem
-          cp feed.sh install.sh uninstall.sh public/
-          python3 scripts/feed_index.py public
-
-      - name: test publish script
-        run: python3 -m unittest scripts/test_publish_cdn.py
-
-      # 软件源与客户端下载在同一个 R2 桶（dl.miaomiaowux.com），凭据与 meowC 的 publish-cdn 同名
-      - name: publish feed and manifest
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-        run: |
-          python3 scripts/publish_cdn.py --feed-dir public --version "${{ steps.version.outputs.version }}" \
-            --build "${{ steps.version.outputs.build }}" --core "${{ steps.version.outputs.core }}"
